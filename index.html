@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Harvest Punch-Out</title>
-<meta name="description" content="Work your way up from the production managers to the CEO. Learn the tells, dodge, counter, and put them on the canvas.">
+<title>Harvest Punch Out 2</title>
+<meta name="description" content="Eight fights, from the lead technician to the CEO. Learn the tells, dodge, counter, and put them on the canvas.">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Bungee&family=IBM+Plex+Mono:wght@400;600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Press+Start+2P&family=Silkscreen&display=swap');
   :root{
     --house:#0A0C10; --deck:#151A21; --truss:#8B94A3;
     --tape:#E8E337; --xlr:#3FBF8F; --clip:#FF4D3D; --brand:#8BC542;
@@ -26,9 +26,9 @@
 
   header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
     border-bottom:2px solid var(--truss);padding-bottom:8px;margin-bottom:10px}
-  h1{font-family:'Bungee',cursive;font-size:clamp(15px,2.8vw,26px);
+  h1{font-family:'Press Start 2P',monospace;font-weight:400;font-size:clamp(12px,2.2vw,20px);
     color:var(--tape);letter-spacing:.5px;line-height:1;white-space:nowrap}
-  h1 .brand{color:var(--brand)}
+  h1 .brand{color:var(--brand)} h1 .two{color:var(--clip)}
   .sub{font-size:11px;text-transform:uppercase;letter-spacing:2px;opacity:.6}
   .meters{margin-left:auto;display:flex;gap:14px;font-size:11px;
     text-transform:uppercase;letter-spacing:1px}
@@ -73,6 +73,7 @@
     font-size:10.5px;text-transform:uppercase;letter-spacing:1.2px;opacity:.65}
   .legend b{color:var(--xlr);font-weight:600}
   .legend .warn b{color:var(--clip)}
+  .legend .gold b{color:#FFC400} .legend .yellow b{color:var(--tape)}
 
   /* Name entry. A real focused input, never keys typed onto the canvas — on a
      phone nothing else brings the keyboard up, so a top-ten score with no way
@@ -82,7 +83,7 @@
   .signbox.show{display:flex}
   .signbox label{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tape)}
   .signbox input{
-    font-family:'Bungee',cursive;font-size:22px;letter-spacing:6px;
+    font-family:'Press Start 2P',monospace;font-size:18px;letter-spacing:4px;
     width:130px;padding:6px 10px;text-align:center;text-transform:uppercase;
     background:var(--house);color:var(--tape);border:2px solid var(--truss);border-radius:3px;
   }
@@ -94,7 +95,7 @@
   .signbox .note{font-size:10.5px;opacity:.6;letter-spacing:1px}
 
   .boards{margin-top:12px;border-top:2px solid var(--truss);padding-top:10px}
-  .boards h2{font-family:'Bungee',cursive;font-size:13px;color:var(--tape);
+  .boards h2{font-family:'Press Start 2P',monospace;font-weight:400;font-size:11px;line-height:1.6;color:var(--tape);
     letter-spacing:1px;margin-bottom:8px}
   .boards h2 span{color:var(--truss);opacity:.55;font-size:10px;letter-spacing:2px}
   .board-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
@@ -121,16 +122,16 @@
 <body>
 <div class="rig">
   <header>
-    <h1><span class="brand">HARVEST</span> PUNCH-OUT</h1>
+    <h1><span class="brand">HARVEST</span> PUNCH OUT <span class="two">2</span></h1>
     <div class="sub">Bring it up the chain</div>
     <div class="meters">
       <span>Board <b id="mBoard">…</b></span>
-      <span>Beaten <b id="mBeaten">0/7</b></span>
+      <span>Beaten <b id="mBeaten">0/8</b></span>
       <button id="bSound" class="soundbtn" type="button">♪ Music</button>
     </div>
   </header>
 
-  <canvas id="cv" width="420" height="300" aria-label="Boxing ring"></canvas>
+  <canvas id="cv" width="840" height="600" aria-label="Boxing ring"></canvas>
 
   <div class="pad">
     <button id="bDodgeL" data-act="dodgeL">◀ Dodge<small>← or A</small></button>
@@ -142,9 +143,11 @@
   </div>
 
   <div class="legend">
-    <span><b>Yellow flash</b> — blockable</span>
+    <span class="yellow"><b>Yellow flash</b> — blockable</span>
     <span class="warn"><b>Red flash</b> — dodge it, blocking won't save you</span>
-    <span><b>Counter</b> — punch during their wind-up to earn a ★</span>
+    <span class="gold"><b>Gold flash</b> — hit them right then</span>
+    <span><b>Counter</b> — punch late in their wind-up to earn a ★</span>
+    <span><b>Combo</b> — while they're open, swap face and body for more damage</span>
     <span><b>Enter</b> start · <b>M</b> music · <b>P</b> pause</span>
   </div>
 
@@ -167,29 +170,693 @@
 'use strict';
 
 /* ============================================================================
-   Harvest Punch-Out
+   Harvest Punch Out 2
    ----------------------------------------------------------------------------
    A Punch-Out-shaped fighter: you can't out-mash anyone, you learn their tell
    and you punish it. Everything is drawn in code — no images to fetch, so the
    page is one file, the same as Soundcheck and Out Run.
 
-   The seven are real people here, drawn as caricatures rather than photos: a
+   The eight are real people here, drawn as caricatures rather than photos: a
    photograph of a colleague being punched is a different thing entirely, and
-   the drawn version is both kinder and about 60KB lighter.
+   the drawn version is both kinder and a good deal lighter. No blood, either.
+   A shiner, a plaster and some sweat is as far as it goes.
 
-   Order is the org chart, easiest first: three production managers, then the
-   warehouse, then CTO, COO, CEO. Reordering is reordering ROSTER — the circuit
-   reads it in array order and nothing else knows the sequence.
+   Order is the org chart, easiest first: the lead technician, three production
+   managers, the warehouse, then CTO, COO, CEO. Reordering is reordering ROSTER
+   — the circuit reads it in array order and nothing else knows the sequence.
+
+   How the drawing works: everything pixelled is painted into an indexed buffer
+   (`Px`), where a pixel is a material and a shade rather than a colour, then
+   coloured through a palette and stamped at twice its size. That is what makes
+   a hit flash, a rally and a blackout palette swaps instead of extra drawings.
    ========================================================================== */
 
 const W = 420, H = 300;
 const cv = document.getElementById('cv');
 const cx = cv.getContext('2d');
+// Laid out as 420×300 and painted at twice that, so lettering is sharp while the
+// sprites keep their square pixels.
+const DPR = cv.width / W;
+cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+cx.imageSmoothingEnabled = false;
+// Canvas text does not wait for a web font, so ask for both before they matter.
+if (document.fonts) ['8px "Press Start 2P"', '8px Silkscreen'].forEach(f => { document.fonts.load(f).catch(() => {}); });
+
+/* ============================ pixels ===================================== */
+/* An indexed pixel buffer, the way the cabinet did it: every pixel holds a
+   material and one of five tones, never a colour, and the palette is applied at
+   the end. That is what makes shading "one step down this material's ramp"
+   rather than a translucent black smear, and it is why there is no soft edge
+   anywhere on a fighter: nothing in here can produce one.
+
+   Shapes are masks. `fill` paints one, `tone` steps it up or down its own ramp,
+   and `rim` steps only the part a shifted copy of the shape does not cover,
+   which is all the light and shade on a body comes from. */
+const INK=1, SK=2, HR=3, BD=4, WH=5, IR=6, MO=7, GF=8, MT=9, TP=10, TQ=11, TR=12,
+      BT=13, GV=14, BO=15, LN=16, BZ=17, TA=18, SW=19, BW=20, ST=21, HF=22;
+
+function Px(w, h) {
+  this.w = w; this.h = h; this.b = new Uint8Array(w * h);
+  this.m = [1, 0, 0, 1, 0, 0]; this.k = 1;
+  this.wipe();
+}
+Px.prototype = {
+  // The box that has been drawn in. Outlining and stacking only look inside it,
+  // which is most of the difference between 6ms a fighter and under 2.
+  wipe() { this.b.fill(0); this.x0 = this.w; this.y0 = this.h; this.x1 = -1; this.y1 = -1; return this; },
+  grow(x0, y0, x1, y1) {
+    if (x0 < this.x0) this.x0 = x0; if (y0 < this.y0) this.y0 = y0;
+    if (x1 > this.x1) this.x1 = x1; if (y1 > this.y1) this.y1 = y1;
+  },
+  /** Local units to pixels. `sy` squashes, which is how a man lying down is
+   *  the same drawing as a man standing up. */
+  at(x, y, s, rot, sy) {
+    const c = Math.cos(rot || 0), n = Math.sin(rot || 0), q = sy == null ? 1 : sy;
+    this.m = [c * s, n * s * q, -n * s, c * s * q, x, y]; this.k = s; return this;
+  },
+  p(x, y) { const m = this.m; return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; },
+
+  mask(pts) {
+    const q = pts.map(a => this.p(a[0], a[1])), n = q.length;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const a of q) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); }
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
+    x1 = Math.min(this.w - 1, Math.ceil(x1)); y1 = Math.min(this.h - 1, Math.ceil(y1));
+    const W2 = Math.max(0, x1 - x0 + 1), H2 = Math.max(0, y1 - y0 + 1), d = new Uint8Array(W2 * H2);
+    for (let y = y0; y <= y1; y++) {
+      const yc = y + 0.5, xs = [];
+      for (let i = 0; i < n; i++) {
+        const a = q[i], b = q[(i + 1) % n];
+        if ((a[1] <= yc) !== (b[1] <= yc)) xs.push([a[0] + (yc - a[1]) / (b[1] - a[1]) * (b[0] - a[0]), a[1] < b[1] ? 1 : -1]);
+      }
+      xs.sort((a, b) => a[0] - b[0]);
+      let wind = 0;
+      for (let i = 0; i < xs.length - 1; i++) {
+        wind += xs[i][1];
+        if (!wind) continue;
+        const a = Math.max(x0, Math.ceil(xs[i][0] - 0.5)), b = Math.min(x1, Math.ceil(xs[i + 1][0] - 0.5) - 1);
+        for (let x = a; x <= b; x++) d[(y - y0) * W2 + x - x0] = 1;
+      }
+    }
+    return { x: x0, y: y0, w: W2, h: H2, d };
+  },
+  /** A smooth closed outline through the points given. */
+  sp(pts) { return this.mask(curve(pts, true)); },
+  pg(pts) { return this.mask(pts); },
+  el(x, y, rx, ry, rot) {
+    const o = [], c = Math.cos(rot || 0), n = Math.sin(rot || 0);
+    for (let i = 0; i < 28; i++) {
+      const a = i / 28 * Math.PI * 2, u = Math.cos(a) * rx, v = Math.sin(a) * (ry || rx);
+      o.push([x + u * c - v * n, y + u * n + v * c]);
+    }
+    return this.mask(o);
+  },
+  rc(x, y, w, h) { return this.mask([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]); },
+  /** A limb: two round ends of different sizes and everything between. */
+  limb(x1, y1, r1, x2, y2, r2) {
+    const a = Math.atan2(y2 - y1, x2 - x1), o = [];
+    for (let i = 0; i <= 10; i++) { const t = a + Math.PI / 2 + i / 10 * Math.PI; o.push([x1 + Math.cos(t) * r1, y1 + Math.sin(t) * r1]); }
+    for (let i = 0; i <= 10; i++) { const t = a - Math.PI / 2 + i / 10 * Math.PI; o.push([x2 + Math.cos(t) * r2, y2 + Math.sin(t) * r2]); }
+    return this.mask(o);
+  },
+  each(k, fn) {
+    for (let y = 0; y < k.h; y++) for (let x = 0; x < k.w; x++)
+      if (k.d[y * k.w + x]) fn((y + k.y) * this.w + x + k.x, x + k.x, y + k.y);
+  },
+  has(k, x, y) { x -= k.x; y -= k.y; return x >= 0 && y >= 0 && x < k.w && y < k.h && k.d[y * k.w + x] === 1; },
+  /** dith 1 is a checkerboard, 2 is one pixel in four. */
+  fill(k, mat, tone, over, dith) {
+    const v = mat * 8 + (tone == null ? 1 : tone);
+    if (k.w && k.h) this.grow(k.x, k.y, k.x + k.w - 1, k.y + k.h - 1);
+    this.each(k, (i, x, y) => {
+      if (over && !over.includes(this.b[i] >> 3)) return;
+      if (dith === 1 && ((x + y) & 1)) return;
+      if (dith === 2 && ((x & 1) || ((y + (x >> 1)) & 1))) return;
+      this.b[i] = v;
+    });
+    return k;
+  },
+  step(i, d, mats) {
+    const v = this.b[i], m = v >> 3;
+    if (!v || (mats && !mats.includes(m))) return;
+    this.b[i] = m * 8 + Math.max(0, Math.min(4, (v & 7) + d));
+  },
+  tone(k, d, mats, dith) {
+    this.each(k, (i, x, y) => {
+      if (dith === 1 && ((x + y) & 1)) return;
+      if (dith === 2 && ((x & 1) || ((y + (x >> 1)) & 1))) return;
+      this.step(i, d, mats);
+    });
+  },
+  rim(k, dx, dy, d, mats, dith) {
+    dx = Math.round(dx * this.k); dy = Math.round(dy * this.k);
+    this.each(k, (i, x, y) => {
+      if (this.has(k, x - dx, y - dy)) return;
+      if (dith && ((x + y) & 1)) return;
+      this.step(i, d, mats);
+    });
+  },
+  /** Pixels along a line, each once. */
+  trace(pts, w, smooth) {
+    const q = (smooth ? curve(pts, false) : pts).map(a => this.p(a[0], a[1])), seen = new Set(), r = Math.max(1, Math.round(w || 1));
+    for (let i = 0; i < q.length - 1; i++) {
+      const [ax, ay] = q[i], [bx, by] = q[i + 1], n = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay))));
+      for (let j = 0; j <= n; j++) {
+        const x = Math.floor(ax + (bx - ax) * j / n), y = Math.floor(ay + (by - ay) * j / n), o = (r - 1) >> 1;
+        for (let v = 0; v < r; v++) for (let u = 0; u < r; u++) {
+          const X = x + u - o, Y = y + v - o;
+          if (X >= 0 && Y >= 0 && X < this.w && Y < this.h) seen.add(Y * this.w + X);
+        }
+      }
+    }
+    return seen;
+  },
+  line(pts, mat, tone, w, over, smooth) {
+    for (const i of this.trace(pts, w, smooth)) if (!over || over.includes(this.b[i] >> 3)) {
+      this.b[i] = mat * 8 + tone;
+      const y = Math.floor(i / this.w), x = i - y * this.w; this.grow(x, y, x, y);
+    }
+  },
+  /** A line that only darkens or lightens what it crosses: strands, creases. */
+  crease(pts, d, mats, w, smooth) { for (const i of this.trace(pts, w, smooth !== false)) this.step(i, d, mats); },
+  dot(x, y, mat, tone, w, h) {
+    const [X, Y] = this.p(x, y);
+    for (let v = 0; v < (h || 1); v++) for (let u = 0; u < (w || 1); u++) {
+      const a = Math.floor(X) + u, b = Math.floor(Y) + v;
+      if (a >= 0 && b >= 0 && a < this.w && b < this.h) { this.b[b * this.w + a] = mat * 8 + tone; this.grow(a, b, a, b); }
+    }
+  },
+  /** One pixel of ink round everything drawn so far. */
+  outline() {
+    const { w, h, b } = this, add = [];
+    if (this.x1 < 0) return this;
+    const X0 = Math.max(0, this.x0 - 1), Y0 = Math.max(0, this.y0 - 1), X1 = Math.min(w - 1, this.x1 + 1), Y1 = Math.min(h - 1, this.y1 + 1);
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const i = y * w + x;
+      if (b[i]) continue;
+      if ((x && b[i - 1]) || (x < w - 1 && b[i + 1]) || (y && b[i - w]) || (y < h - 1 && b[i + w])) add.push(i);
+    }
+    for (const i of add) b[i] = INK * 8 + 1;
+    this.grow(X0, Y0, X1, Y1);
+    return this;
+  },
+  blit(o) {
+    for (let y = o.y0; y <= o.y1; y++) for (let i = y * o.w + o.x0, e = y * o.w + o.x1; i <= e; i++) if (o.b[i]) this.b[i] = o.b[i];
+    if (o.x1 >= 0) this.grow(o.x0, o.y0, o.x1, o.y1);
+    return this;
+  },
+  layer() { const o = new Px(this.w, this.h); o.m = this.m; o.k = this.k; return o; },
+  rgba(pal, out) {
+    const { b } = this;
+    for (let i = 0; i < b.length; i++) out[i] = b[i] ? pal[b[i]] : 0;
+    return out;
+  },
+};
+
+/** Catmull-Rom through the points, so an outline is written as the places it
+ *  passes through: read off a photograph, not off a curve's handles. */
+function curve(pts, closed) {
+  const n = pts.length, o = [], g = (i) => closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))];
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2);
+    for (let j = 0; j < 6; j++) {
+      const t = j / 6, t2 = t * t, t3 = t2 * t;
+      o.push([0, 1].map(k => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3)));
+    }
+  }
+  if (!closed) o.push(pts[n - 1]);
+  return o;
+}
+
+/* Ramps. Highlights drift warm and shadows drift red-violet, which is what stops
+   a five-step ramp reading as one colour under a dimmer. */
+const hex3 = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const pack = (r, g, b) => { const c = (v) => Math.max(0, Math.min(255, Math.round(v))); return ((255 << 24) | (c(b) << 16) | (c(g) << 8) | c(r)) >>> 0; };
+function ramp(hex, soft) {
+  const [r, g, b] = hex3(hex), k = soft ? 0.5 : 1;
+  const mul = (m, dr, dg, db) => pack(r * m + dr, g * m + dg, b * m + db);
+  return [
+    pack(r + (255 - r) * 0.42 * (soft ? 0.8 : 1), g + (255 - g) * 0.36 * (soft ? 0.8 : 1), b + (255 - b) * 0.26 * (soft ? 0.8 : 1)),
+    pack(r, g, b),
+    mul(1 - 0.20 * k, 4, -4, 2),
+    mul(1 - 0.42 * k, 4, -6, 6),
+    mul(1 - 0.70 * k, 6, -2, 8),
+  ];
+}
+
+/* ============================ fighters =================================== */
+Px.prototype.cast = function (k, dx, dy, d, mats) {
+  // The shadow one shape throws on what is under it.
+  dx = Math.round(dx * this.k); dy = Math.round(dy * this.k);
+  this.each(k, (i, x, y) => {
+    const X = x + dx, Y = y + dy;
+    if (X < 0 || Y < 0 || X >= this.w || Y >= this.h || this.has(k, X, Y)) return;
+    this.step(Y * this.w + X, d, mats);
+  });
+};
+const mirror = (half) => half.concat(half.slice(1, -1).reverse().map(([x, y]) => [-x, y]));
+
+/** One head routine for everybody. `L` is who; `st` is what his face is doing.
+ *
+ *  ⚠️ Drawn for a coarse grid on purpose. A head is about twenty pixels wide in
+ *  the ring, so the outline, hair and beard are smooth shapes that survive being
+ *  painted small, and the eyes, nose and mouth are placed a pixel at a time,
+ *  because a smooth shape three pixels wide is a smudge. */
+function headArt(P, L, st) {
+  const F = L.face, C = L.hair, B = L.beard, J = st.jaw * (B && B.long ? 3.4 : 5);
+  const chin = F.pts[F.pts.length - 1][1], big = P.k >= 0.5;
+  // Everything below the nose rides down with the jaw.
+  const jw = ([x, y]) => [x, y > 12 ? y + J * Math.min(1, (y - 12) / Math.max(1, chin - 12)) : y];
+  const H = P.layer(), q = 1 / P.k;                 // q is one pixel, in face units
+  /** Pixels by hand: rows of letters centred on (x, y), flipped for the far side. */
+  const pix = (x, y, rows, map, flip) => rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = map[flip ? r[r.length - 1 - i] : r[i]]; if (c) H.dot(x + (i - r.length / 2 + 0.5) * q, y + (j + 0.5) * q, c[0], c[1]); } });
+  const strands = (K, list) => (list || []).forEach(([d, ...pts], i) => { if (big || i % 2 === 0) K.crease(pts, d, [HR]); });
+
+  /* hair behind the head */
+  if (C.back) {
+    const K = P.layer();
+    C.back.forEach(pts => { const k = K.sp(pts); K.fill(k, HR, 2); });
+    strands(K, C.backStrands);
+    P.blit(K.outline());
+  }
+
+  /* ears */
+  const ear = F.ear;
+  if (ear) [-1, 1].forEach(d => {
+    const k = H.el(d * ear.x, ear.y, 3.8, 7.2, d * 0.16);
+    H.fill(k, SK, 1); H.fill(H.el(d * (ear.x + 0.4), ear.y, 1.4, 4), SK, 2);
+  });
+
+  /* skull and jaw: one light, one shade */
+  const face = H.sp(mirror(F.pts).map(jw));
+  H.fill(face, SK, 1);
+  H.rim(face, -4.4, -0.6, 1, [SK]);
+  H.fill(H.el(-7, F.shineY || -17, 5.4, 2.2), SK, 0, [SK]);
+  if (big) H.fill(H.el(-13, 8.6, 3.2, 1.8), SK, 0, [SK]);
+  if (F.chins) H.crease([[-8, chin - 4.6 + J], [0, chin - 2.4 + J], [8, chin - 4.6 + J]], 1, [SK]);
+
+  /* nose */
+  const N = L.nose, ny = N.y, nw = N.w;
+  H.line([[2.4, 1], [2.8, ny - 5]], SK, 2, 1, [SK]);
+  H.line([[-3.6 * nw, ny], [3.8 * nw, ny]], SK, 3, 1, [SK]);
+  if (big) { H.fill(H.rc(-1.6, ny - 5, 2.4, 3.4), SK, 0, [SK]); H.dot(-4.6 * nw, ny - q, SK, 2); H.dot(4.6 * nw, ny - q, SK, 3); }
+
+  /* beard. The band between beard and cheek is its own flat colour halfway
+     between the two, which is how you soften an edge with no soft edges. */
+  const M = L.mouth, my = M.y, mw = M.w;
+  if (B) {
+    if (B.stubble) H.fill(H.sp(B.stubble.map(jw)), ST, 1, [SK]);
+    if (B.soft) H.fill(H.sp(B.soft.map(jw)), ST, 0, [SK]);
+    if (B.pts) {
+      const k = H.sp(B.pts.map(jw));
+      H.fill(k, BD, 1); H.rim(k, -4.4, -2.4, 1, [BD]);
+      (B.strands || []).forEach(([d, ...pts], i) => { if (big || i % 2 === 0) H.crease(pts.map(jw), d, [BD]); });
+    }
+    if (B.tache) H.fill(H.sp(B.tache), BD, B.long ? 2 : 1);
+  } else if (big) [-1, 1].forEach(d => H.crease([[d * 7, ny + 1], [d * (mw + 2.4), my - 1]], 1, [SK]));
+
+  /* mouth */
+  const n = Math.max(3, Math.round(mw * 2 * P.k)), over = [SK, BD, ST, MO];
+  if (st.jaw > 0.3) {
+    const oh = 3 + J, ow = Math.max(6.6, mw * 0.9), k = H.el(0, my + J * 0.5, ow, oh * 0.8);
+    H.fill(k, MO, 4);
+    H.fill(H.rc(-ow, my + J * 0.5 - oh * 0.8, ow * 2, Math.max(q, 2.4)), WH, 1, [MO]);
+    H.fill(H.el(0, my + J * 0.5 + oh * 0.6, ow * 0.6, oh * 0.34), MO, 1, [MO]);
+  } else if (M.type === 'teeth' && st.mood !== 'guard') {
+    pix(0, my - q, ['k' + 'w'.repeat(n) + 'k', 'k' + 'w'.repeat(n) + 'k'].concat(['.k' + (big ? 'w' : 'k').repeat(n - 2) + 'k.'], big ? ['..' + 'k'.repeat(n - 2) + '..'] : []), { k: [MO, 4], w: [WH, 1] });
+  } else {
+    const flat = st.mood === 'guard', up = flat ? 0 : (M.up == null ? 1 : M.up);
+    H.line([[-mw * 0.62, my], [mw * 0.62, my]], MO, 4, 1, over);
+    if (up > 0.5) { H.dot(-mw * 0.62 - q, my - q, MO, 4); H.dot(mw * 0.62 + q * 0.6, my - q, MO, 4); }
+    if (big) H.line([[-mw * 0.3, my + q * 1.4], [mw * 0.3, my + q * 1.4]], MO, 0, 1, over);
+  }
+
+  /* hair, and the one-pixel shadow it drops on the forehead */
+  if (C.fade) C.fade.forEach(pts => H.fill(H.sp(pts), HF, 1, [SK]));
+  if (C.solid) C.solid.forEach(pts => H.fill(H.sp(pts), HR, 2));
+  if (C.cap) {
+    const k = H.sp(C.cap);
+    H.cast(k, 0, q, 1, [SK]);
+    H.fill(k, HR, 1); H.rim(k, -4, -1, 1, [HR]);
+    strands(H, C.strands);
+  }
+  if (C.shine) C.shine.forEach(([x, y, rx, ry]) => H.fill(H.el(x, y, rx, ry, -0.2), SK, 0, [SK]));
+
+  /* eyes and brows, a pixel at a time */
+  const ES = L.eyes || {}, shut = st.blink || st.squint > 0.8, key = { k: [INK, 1], w: [WH, 1], i: [IR, 2], s: [SK, 2], l: [SK, 3] };
+  const wide = ES.wide || st.mood === 'wind';
+  [-1, 1].forEach(d => {
+    const x = d * 10, gz = Math.round(st.gaze * d);
+    let rows;
+    if (st.mood === 'down') rows = big ? ['k...k', '.k.k.', '..k..', '.k.k.', 'k...k'] : ['k.k', '.k.', 'k.k'];
+    else if (st.mood === 'stun') rows = [big ? ['.www.', 'wkkkw', 'wkwkw', 'wkwww', '.www.'] : ['.ww.', 'wkkw', 'wwkw', '.ww.'], big ? ['.www.', 'wwwkw', 'wkwkw', 'wkkkw', '.www.'] : ['.ww.', 'wkww', 'wkkw', '.ww.']][st.spin & 1];
+    else if (shut) rows = st.mood === 'hit' ? (big ? ['k....', '.kk..', '...kk', '.kk..', 'k....'] : ['k...', '.kk.', 'k...']) : (big ? ['.....', 'lllll'] : ['....', 'llll']);
+    else if (big) {
+      const eye = ['wiiw', 'iiww', 'wwii'][gz === 0 ? 0 : gz > 0 ? 2 : 1];
+      rows = ['kkkkk', 'w' + eye, ...(wide ? ['w' + eye] : []), '.sss.'];
+      if (ES.lid) rows = ['lllll', 'kkkkk', 'w' + eye, '.sss.'];
+    } else {
+      const eye = ['wiiw', 'iiww', 'wwii'][gz === 0 ? 0 : gz > 0 ? 2 : 1];
+      rows = ES.lid ? ['llll', 'kkkk', eye] : ['kkkk', eye].concat(wide ? [eye] : []);
+    }
+    const iris = Object.assign({}, key, { i: [big ? IR : INK, big ? 2 : 1] });
+    pix(x, (st.mood === 'down' || st.mood === 'stun' || (shut && st.mood === 'hit') ? -rows.length / 2 : -1.5) * q, rows, iris, d < 0);
+    const Q = L.brow, by = (Q.y - 1) + (st.brow < 0 ? -1.6 : 0), th = big || Q.th > 2.3 ? 2 : 1, b = st.brow > 0.5;
+    const len = big ? 6 : 4, line = (yy) => { for (let i = 0; i < len; i++) { const f = i / (len - 1); H.dot(d * (Q.in + 0.6 + i * q), yy + (b ? (f < 0.34 ? q * (big ? 2 : 1) : f < 0.67 ? q * (big ? 1 : 0) : 0) : (i === len - 1 ? q : 0)) + (d < 0 ? 0 : 0), BW, 1); } };
+    for (let j = 0; j < th; j++) line(by + j * q);
+  });
+
+  /* what the fight has done to him: a shiner and a plaster. No blood. */
+  if (st.dmg >= 1) H.fill(H.rc(-14, 3.4, 8, Math.max(q, 2)), BZ, 0, [SK, ST]);
+  if (st.dmg >= 2) {
+    H.fill(H.rc(-14.6, 3.4, 9.4, q * 2), BZ, 1, [SK, ST]);
+    pix(9.6, -20, big ? ['.www.', 'wwsww', 'wsssw', 'wwsww', '.www.'] : ['www', 'wsw', 'www'], { w: [TA, 1], s: [TA, 3] });
+  }
+
+  /* glasses sit over all of it */
+  const G = L.glasses;
+  if (G) {
+    [-1, 1].forEach(d => {
+      const pts = G.lens.map(([x, y]) => [d * x, y]);
+      H.line(pts.concat([pts[0]]), GF, 1, 1);
+      (G.heavy || []).forEach(seg => H.line(seg.map(([x, y]) => [d * x, y]), GF, 1, big ? 2 : 1));
+      H.line(G.arm.map(([x, y]) => [d * x, y]), GF, 2, 1);
+      if (big) { H.dot(d * 12 + 6, -1, WH, 0); H.dot(d * 12 + 5, 0.8, WH, 0); } else H.dot(d * 12 + 5, 1.6, WH, 0);
+    });
+    G.bridge.forEach(seg => H.line(seg, GF, 1, 1));
+  }
+
+  /* jewellery, which nothing should cover */
+  if (L.nose.ring) pix(L.nose.ring * 4.2 * nw, ny - q, big ? ['m.m', 'mmm'] : ['.m', 'mm'], { m: [MT, 0] });
+  if (L.rings && ear) [-1, 1].forEach(d => pix(d * ear.x, ear.y + 6, L.rings === 'hoop' ? (big ? ['m.m', 'm.m', '.m.'] : ['m', 'm']) : (big ? ['mm', 'mm'] : ['m']), { m: [MT, 0] }, d < 0));
+
+  P.blit(H.outline());
+  if (C.front) {
+    const K = P.layer();
+    C.front.forEach(pts => { const k = K.sp(pts); K.fill(k, HR, 1); K.rim(k, 2.4, 0, -1, [HR]); K.rim(k, -2.4, -1, 1, [HR]); });
+    strands(K, C.frontStrands);
+    P.blit(K.outline());
+  }
+  if (st.sweat) [[-19, -22], [21, -16], [24, 0]].forEach(([x, y], i) => {
+    const f = (st.sweat + i) % 3; P.dot(x + (x > 0 ? f : -f) * 2.4, y + f * 4, SW, 1); P.dot(x + (x > 0 ? f : -f) * 2.4, y + f * 4 + q, SW, 0);
+  });
+}
+
+/* --- bodies -------------------------------------------------------------- */
+function gloveArt(P, x, y, r, side, from) {
+  const G = P.layer(), a = Math.atan2(y - from[1], x - from[0]);
+  const cx1 = x - Math.cos(a) * r * 1.15, cy1 = y - Math.sin(a) * r * 1.15;
+  const cuff = G.limb(cx1 - Math.cos(a) * r * 0.35, cy1 - Math.sin(a) * r * 0.35, r * 0.62, cx1 + Math.cos(a) * r * 0.3, cy1 + Math.sin(a) * r * 0.3, r * 0.66);
+  G.fill(cuff, WH, 1); G.rim(cuff, -2, -1, 1, [WH]);
+  const fist = G.sp([[-0.98, 0.1], [-0.8, -0.7], [-0.1, -1.02], [0.72, -0.76], [1.02, 0], [0.8, 0.74], [0, 0.98], [-0.76, 0.78]].map(([u, v]) => [x + u * r * 1.06, y + v * r]));
+  G.fill(fist, GV, 1);
+  G.rim(fist, -r * 0.34, -r * 0.3, 1, [GV]);
+  G.fill(G.el(x - r * 0.38, y - r * 0.42, r * 0.34, r * 0.22, -0.5), GV, 0, [GV]);
+  const thumb = G.limb(x - side * r * 0.62, y + r * 0.34, r * 0.28, x - side * r * 0.5, y - r * 0.32, r * 0.32);
+  G.fill(thumb, GV, 1);
+  G.crease([[x - side * r * 0.24, y - r * 0.56], [x - side * r * 0.2, y], [x - side * r * 0.34, y + r * 0.5]], 2, [GV]);
+  P.blit(G.outline());
+}
+
+function armArt(P, L, side, hand, r, b) {
+  const sx = side * 30 * b, sy = -127, dx = hand[0] - sx, dy = hand[1] - sy, D = Math.max(1, Math.hypot(dx, dy));
+  const l1 = 25 * (0.92 + b * 0.08), l2 = 25 * (0.92 + b * 0.08), d = Math.min(D, l1 + l2 - 0.5);
+  const base = Math.atan2(dy, dx), k = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+  // The elbow drops and points out, whichever side it is on.
+  const e1 = [sx + Math.cos(base + k) * l1, sy + Math.sin(base + k) * l1], e2 = [sx + Math.cos(base - k) * l1, sy + Math.sin(base - k) * l1];
+  const el = (e1[1] + e1[0] * side * 0.8) > (e2[1] + e2[0] * side * 0.8) ? e1 : e2;
+  const A = P.layer();
+  const up = A.limb(sx, sy, 10 * b, el[0], el[1], 7 * b); A.fill(up, SK, 1);
+  const sh = A.el(sx + side * 1, sy + 1, 11 * b, 11 * b); A.fill(sh, SK, 1);
+  A.rim(up, -4, -2, 1, [SK]); A.rim(sh, -4, -3, 1, [SK]);
+  A.fill(A.el(sx - 3, sy - 4, 3.6, 2), SK, 0, [SK]);
+  P.blit(A.outline());
+  const Bf = P.layer(), t = Math.max(0.35, Math.min(1, 1 - r * 0.8 / Math.max(1, Math.hypot(hand[0] - el[0], hand[1] - el[1]))));
+  const fx = sx + dx * 1, fy = sy + dy * 1;
+  const fa = Bf.limb(el[0], el[1], 7.4 * b, el[0] + (fx - el[0]) * t, el[1] + (fy - el[1]) * t, 5.4 * b);
+  Bf.fill(fa, SK, 1); Bf.rim(fa, -3, -2, 1, [SK]);
+  P.blit(Bf.outline());
+  return el;
+}
+
+function legsArt(P, L, pose) {
+  const b = L.build, T = P.layer(), sp = pose.stance || 0;
+  [-1, 1].forEach(d => {
+    const lx = d * (13 * b + sp), leg = T.limb(d * 12 * b, -52, 10.5 * b, lx + d * 2, -18, 7.2 * b);
+    T.fill(leg, SK, 1); T.rim(leg, -4, 0, 1, [SK]);
+    T.fill(T.el(lx - 2, -30, 3 * b, 2), SK, 0, [SK]);
+  });
+  P.blit(T.outline());
+  [-1, 1].forEach(d => {
+    const B2 = P.layer(), lx = d * (15 * b + sp);
+    const boot = B2.sp([[lx - 8, -23], [lx + 8, -23], [lx + 8.4, -10], [lx + (d > 0 ? 13 : 9), -3], [lx + (d > 0 ? 12 : 8), 0], [lx - (d < 0 ? 12 : 8), 0], [lx - (d < 0 ? 13 : 9), -3], [lx - 8.4, -10]]);
+    B2.fill(boot, BO, 1); B2.rim(boot, -3, 0, 1, [BO]);
+    B2.fill(B2.rc(lx - 9, -24, 18, 3), WH, 1, [BO]);
+    B2.fill(B2.rc(lx - 14, -2, 28, 3), WH, 2, [BO]);
+    for (let i = 0; i < 2; i++) B2.line([[lx - 2, -17 + i * 5], [lx + 3, -17 + i * 5]], WH, 1, 1);
+    P.blit(B2.outline());
+  });
+}
+
+function bodyArt(P, L, pose) {
+  const b = L.build, g = L.belly || 0, wx = 24 * b + g * 4;
+
+  /* trunks */
+  const R = P.layer(), hem = -42;
+  [-1, 1].forEach(d => {
+    const k = R.pg(curve([[0, -80], [d * wx * 0.7, -84], [d * (wx + 1), -80], [d * (wx + 3), -60], [d * (wx + 2), hem], [d * 14 * b, hem + 2], [d * 3, hem - 1], [0, -56]], true));
+    R.fill(k, TR, 1); R.rim(k, -4, 0, 1, [TR]);
+    R.fill(R.pg([[d * (wx - 3), -80], [d * (wx + 5), -80], [d * (wx + 6), hem + 2], [d * (wx - 1), hem + 2]]), BT, 1, [TR]);
+    R.crease([[d * 11 * b, -72], [d * 13 * b, -58]], 1, [TR]);
+  });
+  R.crease([[0, -74], [0, -56]], 2, [TR]);
+  P.blit(R.outline());
+
+  /* shirt */
+  const S = P.layer(), by = -80 + g * 2;
+  const half = [[0, -139], [11 * b, -141], [22 * b, -138], [30 * b, -132], [32 * b, -120], [29 * b + g * 2, -106], [wx + 1 + g * 2, -92], [wx + g, by], [0, by + 3 + g * 2]];
+  const k = S.sp(mirror(half)); S.fill(k, TP, 1);
+  if (L.top.pat) L.top.pat(S, k, b);
+  S.rim(k, -6, 0, 1, [TP, TQ]);
+  S.crease([[-19 * b, -113], [-10 * b, -110], [-4, -112]], 1, [TP, TQ]); S.crease([[19 * b, -113], [10 * b, -110], [4, -112]], 1, [TP, TQ]);
+  if (g) S.crease([[-wx * 0.8, -89], [-8, -84], [8, -84], [wx * 0.8, -89]], 1, [TP, TQ]);
+  if (L.top.mark) L.top.mark(S, b);
+  P.blit(S.outline());
+
+  /* waistband, over the shirt */
+  const W2 = P.layer(), band = W2.pg([[-wx - 1, -83 + g], [0, -80 + g * 2], [wx + 1, -83 + g], [wx + 1, -75 + g], [0, -72 + g * 2], [-wx - 1, -75 + g]]);
+  W2.fill(band, BT, 1); W2.rim(band, -5, 0, 1, [BT]);
+  W2.fill(W2.rc(-6, -80 + g * 2, 12, 7), WH, 1, [BT]); W2.fill(W2.rc(-2, -78 + g * 2, 4, 3), BT, 1, [WH]);
+  P.blit(W2.outline());
+
+  /* neck */
+  const N = P.layer(), nw = 11 * (0.6 + b * 0.4) + g;
+  const nk = N.pg(curve([[-nw, -152], [nw, -152], [nw + 1, -142], [nw + 9 * b, -136], [6, -127], [-6, -127], [-nw - 9 * b, -136], [-nw - 1, -142]], true));
+  N.fill(nk, SK, 2);
+  P.blit(N.outline());
+}
+
+/** Everything, back to front. `pose` is hands, glove sizes, and where the head is. */
+function fighterArt(P, L, pose, st, hs) {
+  const b = L.build, base = P.m, bk = P.k;
+  legsArt(P, L, pose);
+  P.m = [base[0], base[1], base[2], base[3], base[4] + base[2] * (pose.duck || 0), base[5] + base[3] * (pose.duck || 0)];
+  bodyArt(P, L, pose);
+  const elL = armArt(P, L, -1, pose.l, pose.lr, b), elR = armArt(P, L, 1, pose.r, pose.rr, b);
+  const head = () => {
+    const [x, y] = P.p(pose.hx || 0, -136 - (L.face.up || 36) * hs + (pose.hy || 0));
+    const m = P.m, k = P.k; P.at(x, y, bk * hs, (pose.rot || 0) + (pose.hrot || 0), pose.sy);
+    headArt(P, L, st); P.m = m; P.k = k;
+  };
+  const glL = () => gloveArt(P, pose.l[0], pose.l[1], pose.lr, -1, elL), glR = () => gloveArt(P, pose.r[0], pose.r[1], pose.rr, 1, elR);
+  if (pose.behind) { glL(); glR(); head(); } else { head(); if (!pose.hideL) glL(); if (!pose.hideR) glR(); }
+  P.m = base; P.k = bk;
+}
+
+/** The punch itself: a glove coming down the lens, arm and all. */
+function strikeArt(P, L, side, x, y, r) {
+  const A = P.layer(), k = A.limb(side * 26, -122, 11 * L.build, x, y - r * 0.3, r * 0.6);
+  A.fill(k, SK, 1); A.rim(k, -5, -2, 1, [SK]);
+  P.blit(A.outline());
+  gloveArt(P, x, y, r, side || 1, [side * 26, -122]);
+}
+
+const FACES = {
+  idle:  { jaw: 0,    brow: 0,    squint: 0,    sneer: 0 },
+  guard: { jaw: 0,    brow: 0.8,  squint: 0.25, sneer: 0 },
+  wind:  { jaw: 1.15, brow: 1.1,  squint: 0,    sneer: 1 },
+  hit:   { jaw: 0.6,  brow: -0.7, squint: 1,    sneer: 0 },
+  stun:  { jaw: 0.7,  brow: -0.6, squint: 0,    sneer: 0 },
+  down:  { jaw: 0.6,  brow: -0.4, squint: 0,    sneer: 0 },
+};
+const faceState = (mood, o) => Object.assign({ mood, blink: 0, gaze: 0, dmg: 0, spin: 0, sweat: 0 }, FACES[mood], o);
+
+function paletteOf(L) {
+  const p = new Uint32Array(256), put = (mat, r) => r.forEach((c, i) => { p[mat * 8 + i] = c; });
+  put(INK, [0, 0, 0, 0, 0].map(() => pack(14, 11, 18)));
+  put(SK, ramp(L.skin)); put(HR, ramp(L.hair.col)); put(BD, ramp((L.beard && L.beard.col) || L.hair.col));
+  put(BW, ramp(L.brow.col || L.hair.col)); put(WH, ramp('#EFE9DE', true)); put(IR, ramp(L.iris || '#5B3A22'));
+  put(MO, ramp('#C4675A')); put(GF, ramp((L.glasses && L.glasses.col) || '#222222')); put(MT, ramp('#D8D3C4'));
+  put(TP, ramp(L.top.col)); put(TQ, ramp(L.top.col2 || L.top.col)); put(TR, ramp(L.trunk)); put(BT, ramp(L.belt));
+  put(GV, ramp(L.glove)); put(BO, ramp('#33363F')); put(LN, ramp('#D9ECF7', true)); put(BZ, ramp('#A8527A', true));
+  const mix = (a2, b2, k) => { const x = hex3(a2), y = hex3(b2); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+  const fuzz = (L.beard && L.beard.col) || L.hair.col;
+  put(ST, [mix(L.skin, fuzz, 0.5), mix(L.skin, fuzz, 0.2), mix(L.skin, fuzz, 0.4), mix(L.skin, fuzz, 0.5), mix(L.skin, fuzz, 0.7)].map(h => pack(...hex3(h))));
+  put(HF, ramp(mix(L.skin, L.hair.col, 0.62)));
+  put(TA, ramp('#F3E3C4', true)); put(SW, ramp('#9ED8F5', true));
+  return p;
+}
+
+/* Shirt patterns, drawn over the flat shirt before it is shaded. */
+const stripes = (gap, w) => (S, k, b) => { for (let x = -36; x <= 36; x += gap) S.fill(S.pg([[x, -142], [x + w, -142], [x + w + 1, -70], [x + 1, -70]]), TQ, 1, [TP]); };
+const gingham = (n) => (S, k) => {
+  S.each(k, (i, x, y) => { const u = Math.floor(x / n) & 1, v = Math.floor(y / n) & 1; if (u && v) S.b[i] = TQ * 8 + 2; else if (u || v) S.b[i] = TQ * 8 + 0; });
+};
+const placket = (S) => { S.crease([[0, -127], [0, -82]], 1, [TP, TQ], 1, false); for (let i = 0; i < 3; i++) S.dot(0, -120 + i * 13, WH, 1); };
+
+const LOOKS = {
+  robertson: {
+    skin: '#F0C6A2', build: 0.96, belly: 0, trunk: '#23272F', belt: '#4FD1E0', glove: '#4FD1E0', iris: '#4A6A7A',
+    top: { col: '#23252C', col2: '#23252C', mark(S) {
+      S.fill(S.pg([[11, -110], [14, -115], [17, -112], [20, -110], [22, -107], [11, -107]]), WH, 1); S.line([[14, -110], [17, -109]], TP, 1, 1);
+      S.line([[10, -104], [23, -104]], WH, 1, 1); S.line([[12, -101], [21, -101]], WH, 3, 1);
+    } },
+    face: { pts: [[0, -32], [11, -30], [18, -22], [20, -10], [20.4, 2], [19.6, 14], [17, 26], [10, 36], [0, 39]], ear: null, up: 38 },
+    nose: { y: 11.5, w: 1.0 }, brow: { y: -8.4, th: 2.2, in: 4.6, out: 16.5, arch: 1.6, col: '#5E3C24' },
+    mouth: { type: 'teeth', y: 19.5, w: 8.6 }, eyes: {},
+    beard: { col: '#7A4E2E',
+      soft: [[-20, 6], [-15, 13], [-8, 14], [0, 15], [8, 14], [15, 13], [20, 6], [19, 24], [12, 36], [0, 42], [-12, 36], [-19, 24]],
+      pts: [[-20, 9], [-17, 17], [-12, 21], [-8, 26], [0, 27], [8, 26], [12, 21], [17, 17], [20, 9], [19, 24], [13, 37], [0, 43], [-13, 37], [-19, 24]],
+      patch: [[-7, 27], [0, 25.6], [7, 27], [5, 30.6], [0, 29.4], [-5, 30.6]],
+      tache: [[-11, 21], [-8, 15], [0, 13.6], [8, 15], [11, 21], [6, 17.6], [0, 16.8], [-6, 17.6]],
+      strands: [[1, [-8, 30], [-7, 38]], [1, [7, 31], [6, 38]], [-1, [-13, 22], [-12, 31]], [1, [0, 32], [0, 40]]] },
+    hair: { col: '#8A5A34',
+      back: [[[0, -36], [-16, -33], [-25, -20], [-29, -2], [-33, 14], [-31, 26], [-36, 38], [-32, 50], [-34, 60], [-25, 58], [-18, 62], [-12, 50], [0, 46], [14, 50], [26, 46], [34, 36], [36, 18], [31, 0], [26, -20], [16, -33]]],
+      backStrands: [[1, [-25, -10], [-28, 12], [-26, 28], [-30, 42], [-27, 54]], [-1, [-27, -2], [-31, 16], [-28, 30], [-33, 44]], [2, [-22, 4], [-23, 26], [-24, 40], [-20, 56]], [1, [26, -10], [30, 8], [31, 28]]],
+      cap: [[-1, -36], [-14, -33.5], [-23, -24], [-26, -8], [-27, 8], [-26, 26], [-21, 34], [-20.5, 8], [-20, -8], [-16, -18], [-9, -24], [0, -26.4], [9, -24.6], [16, -19], [20, -8], [20.5, 8], [21, 24], [26, 22], [28, 6], [27, -10], [23, -24], [14, -33.5]],
+      strands: [[1, [-2, -34], [-14, -28], [-21, -14], [-23, 6], [-23, 20]], [-1, [-5, -34], [-18, -27], [-24, -12]], [1, [4, -34], [15, -28], [22, -14], [24, 4], [24, 18]], [-1, [7, -33], [18, -27], [24, -12]], [1, [0, -35], [-8, -28]], [1, [2, -35], [9, -28]]],
+      front: [[[24, 12], [31, 16], [34, 30], [36, 40], [44, 46], [47, 56], [41, 62], [43, 72], [38, 82], [40, 92], [31, 94], [27, 86], [30, 74], [24, 66], [27, 54], [21, 44], [22, 28]]],
+      frontStrands: [[1, [27, 18], [28, 34], [33, 46], [32, 60], [36, 72], [33, 86]], [2, [31, 22], [33, 38], [41, 50], [36, 60]], [-1, [25, 22], [25, 40], [29, 52], [28, 64]], [-1, [38, 48], [43, 54]], [2, [35, 66], [39, 76], [35, 88]]] },
+  },
+  wooten: {
+    skin: '#F2CFB0', build: 1.00, belly: 0, trunk: '#1F6FEB', belt: '#0E2F63', glove: '#D93B2B', iris: '#4C5B66',
+    top: { col: '#262A33', col2: '#262A33', mark: placket },
+    face: { shineY: -19, pts: [[0, -36], [13, -35.5], [19.5, -29], [20.8, -12], [21, 2], [20.4, 14], [17.6, 25], [10, 33], [0, 35.5]], ear: { x: 23.4, y: 5 }, chins: 1, up: 35 },
+    nose: { y: 14, w: 1.0, ring: 1 }, brow: { y: -7.4, th: 2.2, in: 4.6, out: 17, arch: 1.2, col: '#4A3626' },
+    mouth: { type: 'closed', y: 22, w: 10.4, up: 2.0 }, eyes: { lid: 1 },
+    beard: { col: '#7C5B45', stubble: [[-20.6, 12], [-11, 20], [0, 17], [11, 20], [20.6, 12], [18, 25], [10, 33], [0, 35.5], [-10, 33], [-18, 25]] },
+    hair: { col: '#4A3323',
+      fade: [[[-19, -33], [-22.4, -20], [-23, -4], [-20.4, 0], [-18.6, -14], [-17, -29]], [[19, -33], [22.4, -20], [23, -4], [20.4, 0], [18.6, -14], [17, -29]]],
+      solid: [[[-18.5, -34], [-22, -26], [-22.4, -16], [-20.4, -14], [-18, -28]], [[18.5, -34], [22, -26], [22.4, -16], [20.4, -14], [18, -28]]],
+      cap: [[-19, -28], [-20, -35], [-15, -40.5], [-6, -43.5], [5, -44], [15, -41], [20, -35], [19, -28], [15, -30], [8, -31], [0, -30], [-8, -31.4], [-15, -30]],
+      strands: [[-1, [-14, -31], [-14, -39]], [1, [-10, -32], [-9, -42]], [-1, [-5, -32], [-4, -42]], [1, [-1, -31], [0, -43]], [-1, [4, -31.6], [5, -42]], [1, [8, -32], [10, -42]], [-1, [13, -31.6], [14, -40]], [1, [17, -30], [18, -37]]] },
+    rings: 'stud',
+  },
+  mckiernan: {
+    skin: '#F5D2B0', build: 1.12, belly: 0.8, trunk: '#C9A227', belt: '#6E5714', glove: '#2E6BD1', iris: '#4B6072',
+    top: { col: '#E6DCC2', col2: '#E6DCC2', mark(S, b) { placket(S, b); S.crease([[10, -112], [22, -113]], 2, [TP], 1, false); S.crease([[10, -112], [10, -102], [21, -102], [22, -113]], 1, [TP], 1, false); } },
+    face: { pts: [[0, -33], [13, -32], [20.6, -22], [22.6, -8], [23.2, 4], [23.6, 16], [21, 28], [12, 36.5], [0, 39]], ear: { x: 25.4, y: 8 }, chins: 1, up: 38 },
+    nose: { y: 13, w: 1.08 }, brow: { y: -8, th: 2.4, in: 4.4, out: 16.8, arch: 1.6, col: '#4A3322' },
+    mouth: { type: 'closed', y: 20.5, w: 11, up: 2.4, thin: 0 }, eyes: {},
+    beard: null,
+    hair: { col: '#38261A',
+      back: [[[-24, -30], [-30, -26], [-32.6, -14], [-31, -3], [-25, 2], [-20, -2], [0, -10], [22, 0], [28, 2], [31, -8], [30, -22], [24, -32]]],
+      cap: [[-20, -34.6], [-25, -31], [-28.6, -20], [-28, -6], [-24.4, 0], [-22.8, -10], [-20, -20], [-15, -26.6], [-7, -28.4], [2, -28], [11, -25.6], [18, -21], [22, -12], [23.6, 0], [27.6, -4], [29, -16], [26.4, -28], [19, -37], [7, -42], [-6, -42], [-16, -39], [-18.6, -36]],
+      strands: [[2, [-19, -35.6], [-17, -31], [-14, -28]], [-1, [-15, -38], [-2, -36], [12, -31], [21, -21]], [1, [-16, -35], [-4, -33], [9, -29], [18, -22]], [-1, [-8, -41], [7, -38.6], [19, -30], [25, -18]], [1, [-2, -41.4], [12, -38], [23, -27], [27, -12]], [-1, [-24, -28], [-26.6, -18], [-26, -8]], [1, [-21.4, -30], [-24, -20], [-24.6, -10]]] },
+  },
+  faircloth: {
+    skin: '#EEC7A2', build: 1.02, belly: 0, trunk: '#3FBF8F', belt: '#1B5B44', glove: '#8B4A2B', iris: '#5B4632',
+    top: { col: '#7E8A72', col2: '#7E8A72', mark: placket },
+    face: { pts: [[0, -32], [12, -31], [19, -24], [21, -10], [21.4, 2], [21, 14], [18, 26], [10, 34], [0, 36]], ear: { x: 22.6, y: 6 }, up: 37 },
+    nose: { y: 14, w: 0.98 }, brow: { y: -9.6, th: 2.2, in: 5, out: 17, arch: 1.4, col: '#4A3323' },
+    mouth: { type: 'closed', y: 23.5, w: 5.4, up: 0, thin: 0 }, eyes: { wide: 1 },
+    beard: { col: '#573A25', long: 1, hideLines: 1,
+      soft: [[-21, 4], [-16, 12], [-9, 14], [0, 13], [9, 14], [16, 12], [21, 4], [22, 24], [0, 34], [-22, 24]],
+      pts: [[-21, 5], [-17, 14], [-11, 17], [0, 16], [11, 17], [17, 14], [21, 5], [23.6, 20], [25, 34], [23, 47], [16, 58], [7, 63], [-1, 64], [-9, 62], [-17, 57], [-23.6, 47], [-25, 34], [-23.6, 20]],
+      strands: [[1, [-18, 18], [-20, 34], [-15, 52]], [1, [-12, 26], [-13, 42], [-9, 58]], [-1, [-15, 22], [-17, 38], [-13, 50]], [1, [-6, 30], [-6, 46], [-3, 60]], [-1, [-9, 30], [-10, 46], [-6, 56]], [1, [0, 30], [1, 48], [1, 61]], [-1, [-2, 34], [-3, 50]], [1, [6, 30], [7, 46], [5, 60]], [1, [12, 26], [14, 42], [10, 57]], [1, [18, 18], [20, 34], [17, 50]], [-1, [9, 28], [10, 42], [8, 52]], [2, [-4, 40], [-5, 52]], [2, [10, 38], [11, 50]]],
+      tache: [[-14, 25], [-11, 17.6], [-5, 14.8], [0, 15.6], [5, 14.8], [11, 17.6], [14, 25], [8, 24], [4, 21.6], [0, 21], [-4, 21.6], [-8, 24]],
+      tacheStrands: [[1, [-3, 17], [-8, 20], [-11, 23.4]], [1, [3, 17], [8, 20], [11, 23.4]]] },
+    glasses: { col: '#CFC9BA', lens: [[4.6, -5.6], [13, -6.8], [21.8, -5], [22, 2], [19, 8.6], [13, 10.6], [7, 9], [4.4, 3]],
+      arm: [[21.8, -3], [24.4, -2]], bridge: [[[-4.4, -1], [4.4, -1]], [[-5, -5.8], [5, -5.8]]] },
+    hair: { col: '#4E3625',
+      back: [[[-22, -28], [-27.6, -18], [-29, -4], [-27.6, 9], [-22, 8], [0, 0], [22, 8], [28, 7], [33, 3], [29, -2], [28, -14], [23, -28]]],
+      cap: [[8, -37], [-4, -37.6], [-16, -33.6], [-24.6, -24], [-27, -10], [-26, 4], [-22, 5], [-21.4, -6], [-19, -14], [-13, -20.6], [-5, -25], [4, -26.4], [12, -25], [17, -20], [20.6, -10], [22, 2], [27, 4], [26.6, -8], [24.6, -22], [18, -32]],
+      strands: [[1, [10, -35], [-3, -32], [-14, -24], [-20, -13]], [-1, [6, -36], [-8, -33], [-19, -24], [-23, -10]], [1, [2, -37], [-13, -32], [-22.6, -20], [-25, -4]], [-1, [11, -33], [2, -29.4], [-8, -24.6]], [2, [11, -36], [14, -30], [17, -22]], [-1, [15, -33], [21, -24], [23.6, -10]], [1, [13, -34], [19, -25], [22.4, -8]]] },
+  },
+  smith: {
+    skin: '#F0C4A0', build: 1.20, belly: 1.6, trunk: '#5A5F66', belt: '#2C3036', glove: '#E0552F', iris: '#4C6478',
+    top: { col: '#33394A', col2: '#33394A', mark(S, b) { placket(S, b); S.fill(S.rc(13, -112, 13, 5), WH, 2); S.line([[15, -109.5], [23, -109.5]], TP, 2, 1); S.crease([[-26, -104], [-12, -104]], 2, [TP], 1, false); } },
+    face: { pts: [[0, -38], [11, -36.4], [19.6, -29], [23.4, -16], [24.6, 0], [25.6, 14], [24, 27], [15, 37], [0, 40]], ear: { x: 27, y: 6 }, jowl: 1, up: 37 },
+    nose: { y: 13, w: 1.24 }, brow: { y: -8.6, th: 1.8, in: 5, out: 17, arch: 1, col: '#B87748' },
+    mouth: { type: 'closed', y: 21.4, w: 8, up: 0.8 }, eyes: {},
+    beard: { col: '#C08556', hideLines: 0,
+      soft: [[-13, 16], [0, 13], [13, 16], [14, 28], [9, 38], [0, 41], [-9, 38], [-14, 28]],
+      pts: [[-12.6, 17], [-9, 21], [-8.4, 25], [0, 26.4], [8.4, 25], [9, 21], [12.6, 17], [13.6, 27], [10, 37], [4, 41], [0, 42], [-4, 41], [-10, 37], [-13.6, 27]],
+      patch: [[-6, 26.6], [0, 25.4], [6, 26.6], [4, 29], [0, 28.4], [-4, 29]],
+      tache: [[-13.4, 22], [-10, 16.4], [-4, 14.6], [0, 15.4], [4, 14.6], [10, 16.4], [13.4, 22], [8, 20], [0, 19.4], [-8, 20]],
+      tacheStrands: [[-1, [-3, 16], [-9, 18.4]], [-1, [3, 16], [9, 18.4]]],
+      strands: [[-1, [-7, 30], [-6, 38]], [1, [-3, 31], [-2, 40]], [-1, [2, 30], [2, 39]], [1, [6, 30], [5, 38]], [-1, [10, 26], [9, 34]], [-1, [-11, 25], [-10, 33]]] },
+    glasses: { col: '#23262E', heavy: [[[3.6, -4.6], [12, -6], [21.6, -5.6]]], lens: [[3.4, -4.6], [12, -6], [21.6, -5.6], [21.6, 0], [18, 6], [11, 7.6], [5.4, 5.4], [3.6, 0]],
+      arm: [[21.6, -4.6], [26.4, -3.6]], bridge: [[[-3.6, -2.6], [0, -3.6], [3.6, -2.6]]] },
+    hair: { col: '#A9603A', shine: [[-7, -29, 6, 2.4]],
+      fade: [[[-20, -27], [-26, -20], [-27.4, -4], [-24.6, 0], [-22, -12]], [[20, -27], [26, -20], [27.4, -4], [24.6, 0], [22, -12]]],
+      solid: [[[-23, -21], [-27.4, -15], [-28, -3], [-25.4, -1], [-24, -10]], [[22.4, -22], [27.4, -17], [28.4, -3], [25.6, 0], [24, -10]]] },
+  },
+  nissen: {
+    skin: '#F0C7A4', build: 1.14, belly: 0.8, trunk: '#7B4BD1', belt: '#3A2266', glove: '#2FBF7F', iris: '#5A7080',
+    top: { col: '#EDE8DC', col2: '#5E78A8', pat: gingham(3), mark: placket },
+    face: { pts: [[0, -34], [12, -32.6], [19.6, -24], [22, -10], [23, 3], [23.4, 15], [21, 27], [13, 36], [0, 39]], ear: { x: 25.4, y: 6 }, up: 38 },
+    nose: { y: 13.4, w: 1.12 }, brow: { y: -8.2, th: 2.3, in: 4.8, out: 16.8, arch: 1.4, col: '#3E2C20' },
+    mouth: { type: 'teeth', y: 20.6, w: 9.6 }, eyes: {},
+    beard: { col: '#3E2B1F',
+      soft: [[-23, 2], [-19, 12], [-10, 14], [0, 13], [10, 14], [19, 12], [23, 2], [23, 24], [12, 38], [0, 43], [-12, 38], [-23, 24]],
+      pts: [[-23, 5], [-20, 14], [-14, 19], [-10, 26], [0, 27.6], [10, 26], [14, 19], [20, 14], [23, 5], [23.8, 18], [21, 30], [13, 40], [0, 44], [-13, 40], [-21, 30], [-23.8, 18]],
+      strands: [[1, [-14, 25], [-12, 36]], [-1, [-18, 20], [-17, 30]], [1, [-6, 32], [-5, 41]], [-1, [-9, 30], [-8, 38]], [1, [0, 32], [0, 42]], [1, [7, 32], [6, 41]], [1, [14, 25], [12, 36]], [-1, [3, 31], [3, 38]]],
+      tache: [[-13, 21], [-9.6, 14.8], [-3, 13.4], [0, 14], [3, 13.4], [9.6, 14.8], [13, 21], [8, 18.6], [0, 17.6], [-8, 18.6]] },
+    hair: { col: '#3A2A1E',
+      cap: [[-22.6, 2], [-24, -10], [-22, -22], [-19.6, -30], [-15, -36.4], [-9, -37], [-2, -35.4], [8, -35], [17, -30.6], [22.6, -21], [24.4, -9], [23, 2], [21.6, -8], [19, -18], [15.6, -23.6], [10, -25], [4, -29.4], [-3, -29.6], [-9, -26.4], [-14.6, -24.6], [-18.4, -18], [-21.2, -8]],
+      strands: [[-1, [-16, -35], [-14, -27]], [1, [-12, -36], [-9, -28]], [-1, [-7, -36], [-5, -30]], [1, [-1, -35], [1, -30]], [-1, [5, -34], [7, -28.6]], [1, [10, -33], [12, -26]], [-1, [16, -29], [18, -22]], [1, [-20, -26], [-20.6, -16]]] },
+  },
+  morton: {
+    skin: '#F2CBA8', build: 1.06, belly: 0.4, trunk: '#8BC542', belt: '#3F6B15', glove: '#5A4636', iris: '#6A5138',
+    top: { col: '#F1EDE4', col2: '#41527E', pat: stripes(6, 2), mark: placket },
+    face: { pts: [[0, -32], [12, -31], [19.4, -22], [21.6, -8], [22, 4], [21.4, 16], [18, 27], [10, 35], [0, 37]], ear: { x: 23.6, y: 7 }, up: 37 },
+    nose: { y: 12.4, w: 1.06 }, brow: { y: -8, th: 2.4, in: 4.6, out: 16.8, arch: 1.2, col: '#3A2A1C' },
+    mouth: { type: 'teeth', y: 19.2, w: 7 }, eyes: {},
+    beard: { col: '#4A3423',
+      soft: [[-21.8, 0], [-17, 13], [-10, 14], [0, 13.6], [10, 14], [17, 13], [21.8, 0], [21, 20], [16, 31], [0, 39], [-16, 31], [-21, 20]],
+      pts: [[-21.8, 6], [-19, 18], [-12, 25], [-5, 28.4], [0, 27], [5, 28.4], [12, 25], [19, 18], [21.8, 6], [21, 20], [17, 30], [9.6, 37], [0, 39], [-9.6, 37], [-17, 30], [-21, 20]],
+      strands: [[-1, [-14, 27], [-9, 34]], [-1, [13, 27], [9, 34]], [1, [-3, 32], [-3, 37]], [-1, [2, 31], [2, 36]], [1, [6, 31], [5, 36]]],
+      tache: [[-10.6, 20], [-8, 14.8], [-2.6, 13.6], [0, 14.2], [2.6, 13.6], [8, 14.8], [10.6, 20], [6, 17.4], [0, 16.6], [-6, 17.4]] },
+    hair: { col: '#33241A',
+      back: [[[-20, -26], [-27, -18], [-28, -4], [-25, 6], [-20, 6], [0, -6], [20, 2], [24, 2], [25.6, -10], [22, -24]]],
+      cap: [[-23.6, 5], [-27, -4], [-27, -14], [-24.6, -21], [-23, -28], [-17, -31], [-14, -37], [-5, -38], [2, -41], [11, -38.6], [17, -33], [22.6, -26], [25, -14], [24, 0], [21.8, 5], [21, -8], [18.4, -16.4], [13, -23], [6, -24], [0, -20.6], [-6, -20], [-12, -22], [-17, -17.6], [-20.6, -9]],
+      strands: [[-1, [14, -36], [4, -36], [-6, -32], [-15, -25], [-21, -14]], [1, [16, -33], [5, -31], [-4, -26], [-10, -22.6]], [-1, [17, -30], [9, -28.4], [2, -24]], [1, [7, -39], [-5, -36], [-16, -29], [-23, -18]], [1, [-4, -37], [-12, -33.6]], [1, [18, -31], [22, -20], [22.8, -6]], [-1, [15, -31], [20, -20]], [1, [-23, -20], [-24.6, -8]]] },
+  },
+  koan: {
+    skin: '#EFC7A6', build: 1.08, belly: 0, trunk: '#D4AF37', belt: '#6E5714', glove: '#B22222', iris: '#7F98A6',
+    top: { col: '#3A3D46', col2: '#3A3D46', mark: placket },
+    face: { pts: [[0, -32], [12, -31], [18.6, -23], [20.6, -9], [21, 4], [20.4, 16], [17, 28], [9.6, 38], [0, 41]], ear: { x: 22.8, y: 9 }, up: 39 },
+    nose: { y: 13, w: 1.06 }, brow: { y: -7.6, th: 2.4, in: 4.4, out: 16.6, arch: 1.0, col: '#4A3524' },
+    mouth: { type: 'teeth', y: 21.6, w: 7.2 }, eyes: { wide: 1 },
+    beard: { col: '#4B3423',
+      soft: [[-21, 5], [-16, 14], [-9, 14.6], [0, 14], [9, 14.6], [16, 14], [21, 5], [20.4, 22], [14, 36], [0, 44], [-14, 36], [-20.4, 22]],
+      pts: [[-21, 9], [-17.6, 20], [-11, 27], [-5, 30], [0, 28.6], [5, 30], [11, 27], [17.6, 20], [21, 9], [20.8, 22], [17, 32], [10, 41], [0, 45], [-10, 41], [-17, 32], [-20.8, 22]],
+      strands: [[-1, [-15, 26], [-11, 37]], [1, [-8, 33], [-6, 41]], [-1, [-3, 32], [-2, 41]], [1, [2, 33], [2, 43]], [-1, [15, 26], [11, 37]], [1, [8, 33], [7, 41]]],
+      tache: [[-13, 23], [-10, 16.4], [-3, 14], [0, 14.8], [3, 14], [10, 16.4], [13, 23], [8, 20], [0, 18.4], [-8, 20]],
+      tacheStrands: [[-1, [-3, 16], [-9, 19]], [-1, [3, 16], [9, 19]]] },
+    hair: { col: '#4A3322',
+      back: [[[-5, -31], [-7, -36], [-4, -39], [0, -38.4], [4, -40], [7.4, -36.4], [5, -31]], [[-20, -22], [-25.6, -12], [-26, 0], [-28, 6], [-24, 10], [-20, 6], [0, -6], [20, 6], [25, 10], [28.6, 4], [26, -2], [25.6, -14], [20, -22]]],
+      cap: [[-22, 2], [-23.6, -10], [-20.6, -22], [-14, -30.4], [-5, -34], [5, -34], [14, -30.4], [20.6, -22], [23.6, -10], [22, 2], [20.4, -8], [18, -17], [12.6, -23.4], [5, -26.6], [0, -25.6], [-5, -26.6], [-12.6, -23.4], [-18, -17], [-20.4, -8]],
+      strands: [[1, [-20, -14], [-13, -25], [-4, -33]], [-1, [-16, -21], [-9, -28], [-2, -33]], [1, [-9, -26], [-3, -32]], [-1, [-3, -27], [-1, -33]], [1, [3, -27], [1, -33]], [-1, [9, -26], [3, -32]], [1, [14, -23], [7, -30], [2, -33]], [-1, [20, -14], [14, -25], [5, -32]], [1, [-22, -8], [-19, -20]], [1, [22, -8], [19, -20]]] },
+    rings: 'hoop',
+  },
+};
 
 /* ---------------------------------------------------------------------------
    The roster.
 
-   `look` is the caricature; `fight` is how they behave. The two are deliberately
+   `LOOKS` above is the caricature; `fight` is how they behave. The two are deliberately
    separate — swapping somebody's hair colour should never change how hard they
    hit, and giving a fighter a new move should never mean re-drawing them.
 
@@ -198,6 +865,15 @@ const cx = cv.getContext('2d');
    dodge  'L', 'R' or 'any' — which way you have to move.
    block  false means blocking does nothing. Those flash red.
    ctr    whether punching during the wind-up counters it for a star.
+
+   sig    the one thing nobody else on the card does. It is announced (an arm
+          goes up, the name goes across the screen) and then it happens, so it
+          can be hard without ever being unfair. `kind` picks the behaviour:
+            script  `moves` in a fixed order. Dodge all of them and he is wide open
+            lift    a slow squat with one gold moment to tip it
+            wall    he heals behind a wall until enough body shots land
+            charge  a run from the ropes with one gold moment to drop him
+            dark    a script with the lights off
 -------------------------------------------------------------------------- */
 
 const M = {
@@ -206,162 +882,88 @@ const M = {
   jab:   (tell, dmg) => ({ k:'jab',   tell, dmg, dodge:'any', block:true,  ctr:true,  act:100, rec:300 }),
   low:   (tell, dmg) => ({ k:'low',   tell, dmg, dodge:'any', block:false, ctr:true,  act:130, rec:460 }),
   upper: (tell, dmg) => ({ k:'upper', tell, dmg, dodge:'any', block:false, ctr:false, act:170, rec:620 }),
+  train: (tell, dmg) => ({ k:'jab',   tell, dmg, dodge:'any', block:false, ctr:false, act:130, rec:620 }),
   feint: (tell)      => ({ k:'feint', tell, dmg:0, dodge:'any', block:true, ctr:false, act:60, rec:220 }),
 };
 
 const ROSTER = [
   {
+    id:'robertson', nick:'LINE CHECK', name:'Adam Robertson', title:'Lead Production Technician',
+    corner:'#4FD1E0',
+    line:'Check one. There is no check two.',
+    // One punch, anywhere, and it is over. He is here to teach you which button
+    // is the punch, and he has no board: a fight this short has no time worth
+    // keeping.
+    fight:{ hp:1, glass:true, gap:[2600,3400], guard:0, combo:1, rally:null,
+            moves:[ M.jab(1000,3) ] },
+  },
+  {
     id:'wooten', nick:'CALL TIME', name:'James Wooten', title:'Production Manager',
     corner:'#1F6FEB',
     line:'Everything shows on his face a full second early. That is the lesson.',
-    look:{
-      skin:'#F2CFB0', hair:'#241A13', build:1.00, seed:0,
-      trunk:'#1F6FEB', belt:'#0E2F63', glove:'#D93B2B',
-      // Narrow face, pointed chin, little cheek — the leanest of the seven.
-      face:{ w:0.95, jaw:0.85, chin:0.66, cheek:0.30, chins:0 },
-      // Tight at the sides, height on top swept up and back off a hard part.
-      crop:{ style:'undercut', vol:1.18, part:1, temples:0.10, overEar:0, hairline:0.3 },
-      brow:{ th:1.05, angle:0.05, gap:1.0 },
-      beard:{ type:'shadow', len:0 },
-      glasses:null,
-      ear:{ studs:'stud' },
-      nose:{ ring:'right', w:0.94, len:1.0 },
-      lips:{ w:0.90, th:0.80 }, smile:'smirk',
-    },
     fight:{ hp:55, gap:[1300,1900], guard:0.10, combo:1, rally:null,
-            moves:[ M.hookL(700,7), M.hookR(700,7), M.jab(560,5) ] },
+            moves:[ M.hookL(700,7), M.hookR(700,7), M.jab(560,5) ] ,
+            sig:{ name:'LAST CALL', kind:'script', tip:'Three jabs, each one sooner than the last. Dodge all three and he is wide open.',
+                  moves:[ M.jab(560,5), M.jab(440,5), M.jab(330,7) ] } },
   },
   {
     id:'mckiernan', nick:'DOUBLE BOOKED', name:'Pete McKiernan', title:'Production Manager',
     corner:'#C9A227',
     line:'Never throws once. Dodge the first and the second is already coming.',
-    look:{
-      skin:'#F4D0AC', hair:'#3A2A1E', build:1.14, seed:1,
-      trunk:'#C9A227', belt:'#6E5714', glove:'#2E6BD1',
-      // Round and full — heavy cheeks, soft jaw, a suggestion of a second chin.
-      face:{ w:1.11, jaw:1.06, chin:0.28, cheek:0.88, chins:0.38 },
-      // A lot of hair, high at the front and swept over.
-      crop:{ style:'sweep', vol:1.34, part:-1, temples:0, overEar:0.30, hairline:-1.4 },
-      brow:{ th:1.0, angle:0.10, gap:1.0 },
-      beard:{ type:'none', len:0 },
-      glasses:null,
-      ear:{ studs:false },
-      nose:{ ring:null, w:1.04, len:0.94 },
-      lips:{ w:1.0, th:1.0 }, smile:'closed',
-    },
     fight:{ hp:72, gap:[950,1500], guard:0.18, combo:2, rally:null,
-            moves:[ M.hookL(560,8), M.hookR(560,8), M.jab(420,5) ] },
+            moves:[ M.hookL(560,8), M.hookR(560,8), M.jab(420,5) ] ,
+            sig:{ name:'BACK TO BACK', kind:'script', tip:'A left hook, then a right with no gap. Dodge left, then right.',
+                  moves:[ M.hookL(500,9), M.hookR(330,9) ] } },
   },
   {
     id:'faircloth', nick:'THE LONG HAUL', name:'Casey Faircloth', title:'Production Manager',
     corner:'#3FBF8F',
     line:'Goes to the body all night. You cannot block it and he knows it.',
-    look:{
-      skin:'#EEC7A2', hair:'#4A3323', build:1.02, seed:2,
-      trunk:'#3FBF8F', belt:'#1B5B44', glove:'#8B4A2B',
-      face:{ w:1.00, jaw:0.94, chin:0.42, cheek:0.48, chins:0 },
-      // Side-parted, wavy, long enough to cover the ears.
-      crop:{ style:'part', vol:1.08, part:-1, temples:0, overEar:0.85, hairline:-0.4 },
-      brow:{ th:1.10, angle:0.06, gap:1.0 },
-      // The beard is the whole silhouette: chest-length, widening as it falls.
-      beard:{ type:'long', len:19, col:'#4A3323', flare:1.02 },
-      // Big thin-rimmed metal squares. These are the other half of the
-      // silhouette and the first thing anyone would name about him.
-      glasses:{ shape:'rect', w:1.10, h:1.02, frame:'#A8AEB6', th:0.85, tint:0.05 },
-      ear:{ studs:false },
-      nose:{ ring:null, w:1.0, len:1.0 },
-      lips:{ w:0.95, th:0.9 }, smile:'closed',
-    },
     fight:{ hp:92, gap:[900,1400], guard:0.22, combo:2, rally:null,
-            moves:[ M.hookL(500,9), M.hookR(500,9), M.jab(400,5), M.low(560,11) ] },
+            moves:[ M.hookL(500,9), M.hookR(500,9), M.jab(400,5), M.low(560,11) ] ,
+            sig:{ name:'ROAD CASE', kind:'script', tip:'Three body shots in a row. None of them can be blocked, so keep moving.',
+                  moves:[ M.low(500,9), M.low(400,9), M.low(340,11) ] } },
   },
   {
     id:'smith', nick:'THE WAREHOUSE', name:'Weston Smith', title:'Production and Warehouse Manager',
     corner:'#E0552F',
     line:'Slow, and it will not matter once. Do not stand in front of the uppercut.',
-    look:{
-      skin:'#F0C4A0', hair:'#A9603A', build:1.32, seed:3,
-      trunk:'#5A5F66', belt:'#2C3036', glove:'#E0552F',
-      // The widest face here, full cheeks and a real double chin.
-      face:{ w:1.24, jaw:1.16, chin:0.26, cheek:0.96, chins:0.72 },
-      // Bald on top, reddish hair round the sides — a horseshoe, not a cap.
-      crop:{ style:'bald', vol:0, part:0, temples:1, overEar:0 },
-      brow:{ th:1.15, angle:0.02, gap:1.05 },
-      // A goatee: moustache and chin, reddish and sun-faded lighter than his hair.
-      beard:{ type:'goatee', len:9, col:'#BC7A4C' },
-      // Thick dark rectangles.
-      glasses:{ shape:'rect', w:1.00, h:0.92, frame:'#2B3038', th:1.35, tint:0.06 },
-      ear:{ studs:false },
-      nose:{ ring:null, w:1.10, len:0.96 },
-      lips:{ w:1.0, th:0.95 }, smile:'closed',
-    },
     fight:{ hp:112, gap:[1100,1700], guard:0.30, combo:1, rally:null,
-            moves:[ M.hookL(620,13), M.hookR(620,13), M.low(600,12), M.upper(900,22) ] },
+            moves:[ M.hookL(620,13), M.hookR(620,13), M.low(600,12), M.upper(900,22) ] ,
+            sig:{ name:'FORKLIFT', kind:'lift', tip:'He squats for the lift. Hit him on the gold flash and the load tips: two stars.',
+                  moves:[ M.upper(300,26) ] } },
   },
   {
     id:'nissen', nick:'THE FIREWALL', name:'Tyler Nissen', title:'Chief Technology Officer',
     corner:'#7B4BD1',
     line:'Guards nearly everything. Go to the body, and stop falling for the feint.',
-    look:{
-      skin:'#F0C7A4', hair:'#33261C', build:1.14, seed:4,
-      trunk:'#7B4BD1', belt:'#3A2266', glove:'#2FBF7F',
-      face:{ w:1.10, jaw:1.02, chin:0.34, cheek:0.82, chins:0.30 },
-      // Short, and going back at the temples.
-      crop:{ style:'short', vol:0.92, part:1, temples:0.30, overEar:0, hairline:0.6 },
-      brow:{ th:1.1, angle:0.08, gap:1.0 },
-      // Short and kept close to the jaw.
-      beard:{ type:'short', len:7, col:'#33261C', flare:0.86 },
-      glasses:null,
-      ear:{ studs:false },
-      nose:{ ring:null, w:1.05, len:0.95 },
-      lips:{ w:1.05, th:1.0 }, smile:'open',
-    },
     fight:{ hp:116, gap:[800,1300], guard:0.45, combo:2, rally:null,
-            moves:[ M.jab(360,6), M.hookL(460,10), M.hookR(460,10), M.low(480,11), M.feint(500) ] },
+            moves:[ M.jab(360,6), M.hookL(460,10), M.hookR(460,10), M.low(480,11), M.feint(500) ] ,
+            sig:{ name:'FIREWALL', kind:'wall', tip:'Puts a wall up and heals behind it. Four to the body brings it down.',
+                  moves:[ M.jab(320,6), M.hookR(400,10) ] } },
   },
   {
     id:'morton', nick:'THE FREIGHT TRAIN', name:'Tyler Morton', title:'Chief Operations Officer',
     corner:'#8BC542',
     line:'Fine for two rounds. Hurt him and he gets faster, not slower.',
-    look:{
-      skin:'#F2CBA8', hair:'#3B2A1D', build:1.06, seed:5,
-      trunk:'#8BC542', belt:'#3F6B15', glove:'#1B1F24',
-      face:{ w:1.04, jaw:0.98, chin:0.40, cheek:0.66, chins:0.20 },
-      crop:{ style:'wave', vol:1.18, part:1, temples:0.15, overEar:0.10, hairline:0.2 },
-      brow:{ th:1.0, angle:0.10, gap:1.0 },
-      // Trimmed close — more than stubble, a long way short of a beard.
-      beard:{ type:'short', len:3, col:'#43301F', flare:0.78 },
-      glasses:null,
-      ear:{ studs:false },
-      nose:{ ring:null, w:1.0, len:1.0 },
-      lips:{ w:1.0, th:0.95 }, smile:'closed',
-    },
     fight:{ hp:126, gap:[700,1150], guard:0.30, combo:3, rally:{ at:0.40, speed:0.70 },
-            moves:[ M.jab(320,6), M.hookL(400,11), M.hookR(400,11), M.low(430,12) ] },
+            moves:[ M.jab(320,6), M.hookL(400,11), M.hookR(400,11), M.low(430,12) ] ,
+            sig:{ name:'FULL STEAM', kind:'charge', tip:'Backs up to the ropes and runs at you. A body shot on the gold flash drops him.',
+                  moves:[ M.train(1100,30) ] } },
   },
   {
     id:'koan', nick:'THE HEADLINER', name:'Josh Koan', title:'Chief Executive Officer',
     corner:'#D4AF37',
-    line:'Every trick the other six have, quicker, and one of his own. Good luck.',
-    look:{
-      skin:'#EFC7A6', hair:'#33251A', build:1.10, seed:6,
-      trunk:'#D4AF37', belt:'#6E5714', glove:'#B22222',
-      face:{ w:1.04, jaw:0.96, chin:0.46, cheek:0.58, chins:0.15 },
-      // Long, and pulled back off the face rather than hanging.
-      crop:{ style:'back', vol:1.12, part:0, temples:0, overEar:0.20, hairline:0.5 },
-      brow:{ th:1.05, angle:0.08, gap:1.0 },
-      // Full, medium-long, and it comes to a point.
-      beard:{ type:'full', len:15, col:'#33251A', flare:0.94, point:1 },
-      glasses:null,
-      ear:{ studs:'hoop' },
-      nose:{ ring:null, w:1.0, len:1.0 },
-      lips:{ w:1.0, th:1.0 }, smile:'open',
-    },
+    line:'Every trick everyone else has, quicker, and one of his own. Good luck.',
     fight:{ hp:150, gap:[620,1000], guard:0.35, combo:3, rally:{ at:0.45, speed:0.65 },
             moves:[ M.jab(280,7), M.hookL(350,12), M.hookR(350,12), M.low(380,13),
-                    M.upper(620,26), M.feint(420) ] },
+                    M.upper(620,26), M.feint(420) ],
+            sig:{ name:'LIGHTS OUT', kind:'dark', tip:'Kills the lights. Watch the gloves, and the flash at the edges.',
+                  moves:[ M.hookL(440,10), M.hookR(400,10), M.low(420,11), M.jab(350,6), M.upper(640,20) ] } },
   },
 ];
+
+ROSTER.forEach(R => { R.look = LOOKS[R.id]; });
 
 /* --------------------------------------------------------------------------
    Player constants. Tuned so a fight is 40–90 seconds: long enough to have a
@@ -383,9 +985,20 @@ const P = {
   dodgeDur:400, dodgeInv:270,  // the first 270ms of a dodge is the actual dodge
   hurtDur:460,
   maxStars:3,
+  perfect:110,                 // dodged this late and it was nearly a hit: perfect
+  streakMul:0.15, streakTop:4, // each swap of face and body while he is open
 };
 
-const ROUNDS = 3, ROUND_MS = 60000, REST_MS = 4200, COUNT_MS = 9000;
+const ROUNDS = 3, ROUND_MS = 60000, REST_MS = 9000, COUNT_MS = 9000;
+const SWING_MS = 150;          // how long his glove is in your face, for the drawing
+const SIG_FIRST = 6500, SIG_AGAIN = [11000, 16000], WALL = 4;
+
+/** Between rounds there is catering, and you get one thing off the table. */
+const PERKS = [
+  { id:'coffee', name:'COFFEE',    what:'Stamina comes back twice as fast' },
+  { id:'tape',   name:'GAFF TAPE', what:'Patches up a lot more health' },
+  { id:'pizza',  name:'PIZZA',     what:'Start the round with a star' },
+];
 
 /* ============================ audio ====================================== */
 /* One voice per continuous sound, created once and modulated — never a node per
@@ -554,6 +1167,11 @@ const Snd = (() => {
     star() { blip(660, 0.09, 'square', 0.2); blip(990, 0.12, 'square', 0.18); blip(1320, 0.16, 'square', 0.16); },
     down() { blip(180, 0.5, 'sawtooth', 0.26, 50); noise(0.4, 140, 0.4, 0.6); },
     count(){ blip(520, 0.12, 'sine', 0.22); },
+    horn() { blip(196, 0.34, 'sawtooth', 0.20); blip(294, 0.34, 'sawtooth', 0.14); },
+    gold() { blip(1568, 0.10, 'square', 0.12); blip(2093, 0.14, 'square', 0.09); },
+    crack(){ noise(0.12, 2100, 0.34, 2); blip(420, 0.08, 'square', 0.14, 160); },
+    rush() { noise(0.34, 520, 0.26, 0.6); },
+    dark() { blip(140, 0.6, 'triangle', 0.26, 30); },
     win()  { [0,120,240,420].forEach((d,i) => setTimeout(() => blip([523,659,784,1047][i], 0.25, 'square', 0.2), d)); },
     resume,
   };
@@ -563,8 +1181,16 @@ const Snd = (() => {
 const API = '/api/scores';
 let BOARD = [];            // rows from the function (or from this browser)
 let BOARD_LIVE = false;    // whether the function answered
-const LOCAL_KEY = 'harvest-punchout-board';
-const PROG_KEY  = 'harvest-punchout-progress';
+const LOCAL_KEY = 'harvest-punchout-2-board';
+const PROG_KEY  = 'harvest-punchout-2-progress';
+/* Somebody who had already fought their way up the first game keeps every door
+   they opened. The card is one longer at the bottom now, so it is one further
+   along. */
+let CARRIED = false;
+try {
+  const was = Number(localStorage.getItem('harvest-punchout-progress')) || 0;
+  if (localStorage.getItem(PROG_KEY) === null && was > 0) { localStorage.setItem(PROG_KEY, String(was + 1)); CARRIED = true; }
+} catch (e) { /* private mode */ }
 
 function localBoard() {
   try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); } catch (e) { return []; }
@@ -639,8 +1265,8 @@ function paintBoards() {
     grid.appendChild(el);
   };
 
-  make('The full circuit', 'All seven, one run', 'circuit', 'circuit');
-  ROSTER.forEach(f => make(f.nick, f.name, f.id));
+  make('The full circuit', 'All eight, one run', 'circuit', 'circuit');
+  ROSTER.filter(f => !f.fight.glass).forEach(f => make(f.nick, f.name, f.id));
 }
 
 function progress() {
@@ -694,6 +1320,7 @@ addEventListener('keydown', (e) => {
     cardMove(a === 'dodgeL' ? -1 : 1);
     return;
   }
+  if (cornerKey(a)) return;
   if (a === 'block') { held.block = true; }
   else if (a === 'dodgeL' || a === 'dodgeR') { held[a] = true; q(a); }
   else q(a);
@@ -719,6 +1346,7 @@ document.querySelectorAll('.pad button').forEach(btn => {
       cardMove(act === 'dodgeL' ? -1 : 1);
       return;
     }
+    if (cornerKey(act)) return;
     if (act === 'block') { held.block = true; btn.classList.add('on'); }
     else if (act === 'dodgeL' || act === 'dodgeR') { held[act] = true; q(act); }
     else q(act);
@@ -745,10 +1373,12 @@ cv.addEventListener('pointerdown', (e) => {
   Snd.resume();
   if (resumeIfPaused()) return;   // a click is how most people will try to resume
 
+  const r = cv.getBoundingClientRect();
+  const mx = (e.clientX - r.left) * (W / r.width), my = (e.clientY - r.top) * (H / r.height);
+
+  if (resting()) { const n = cornerAt(mx, my); if (n >= 0) takePerk(n); return; }
+
   if (G.screen === 'select') {
-    const r = cv.getBoundingClientRect();
-    const mx = (e.clientX - r.left) * (cv.width / r.width);
-    const my = (e.clientY - r.top) * (cv.height / r.height);
     const cell = cardCellAt(mx, my);
     if (cell >= 0) { if (cell !== G.pick) { G.pick = cell; Snd.count(); } return; }
     const F2 = CARD.fight;
@@ -765,16 +1395,17 @@ const G = {
   idx:0,               // who is next in the circuit
   pick:0,              // who the card screen is showing (may be locked)
   fight:null,
-  run:null,            // an in-progress circuit: {from, total, alive}
+  run:null,            // an in-progress circuit: {total, at}, `at` being who is next in it
   paused:false,
   flash:0, shake:0,
+  stop:0, slow:0,      // ms of freeze on a big hit, and of slow motion after a perfect dodge
   msg:'', msgT:0,
   pending:null,        // a score waiting on initials
 };
 
 setProgress(progress());
 G.idx = Math.min(progress(), ROSTER.length - 1);
-G.pick = G.idx;
+G.pick = CARRIED ? 0 : G.idx;      // there is somebody new at the bottom: meet him first
 
 function newFight(i) {
   const R = ROSTER[i], F = R.fight;
@@ -786,11 +1417,15 @@ function newFight(i) {
       hp:F.hp, max:F.hp, downs:0,
       state:'idle', t:0, dur:900, move:null,
       chain:0, rally:false, flash:0,
+      swing:0, shown:1, from:'L', aim:'face',      // for the drawing only
+      script:null, sigHit:false, sigIn:SIG_FIRST, sigSeen:false, cracks:0,
     },
     you:{ hp:P.hp, hearts:P.hearts, stars:0, downs:0,
           state:'idle', t:0, dur:0, punch:null, gassedT:0, flash:0 },
     count:0, mash:0,
-    result:null,
+    perk:null, dark:false, spark:null,
+    streak:0, hits:0, lastAim:null, best:0, perfects:0,
+    result:null, over:0,
   };
 }
 
@@ -811,12 +1446,17 @@ function advance() {
     if (G.pick > progress()) { Snd.miss(); return; }   // locked: look, don't fight
     G.idx = G.pick;
     // Starting from the top of the ladder starts a circuit run; picking up
-    // mid-ladder does not, because a circuit time has to cover all seven.
-    G.run = G.idx === 0 ? { total:0, alive:true } : null;
+    // mid-ladder does not, because a circuit time has to cover all eight.
+    // ⚠️ The card comes back between fights, so this has to KEEP a run that is
+    // up to this fighter. It used to clear it on every fight but the first, and
+    // no circuit time was ever recorded by anybody.
+    if (G.idx === 0) G.run = { total:0, at:0 };
+    else if (G.run && G.run.at !== G.idx) G.run = null;
     startFight(G.idx);
   } else if (G.screen === 'result') {
     if (G.pending) return;               // sign it first
     const f = G.fight;
+    if (f && f.over < 500) return;       // still mashing from the fight
     if (f && f.result === 'win') {
       if (G.idx >= ROSTER.length - 1) { G.screen = 'done'; }
       else { G.idx += 1; G.pick = G.idx; G.screen = 'select'; }
@@ -859,6 +1499,22 @@ function togglePause() {
   if (G.paused) Snd.suspend(); else Snd.wake();
 }
 
+/* -- the corner, between rounds -- */
+const resting = () => G.screen === 'fight' && !G.paused && G.fight && G.fight.phase === 'rest';
+function cornerKey(a) {
+  if (!resting()) return false;
+  const n = { dodgeL:0, block:1, dodgeR:2 }[a];
+  if (n !== undefined) takePerk(n);
+  return true;                          // a punch thrown at the catering table does nothing
+}
+function takePerk(n) {
+  const f = G.fight;
+  if (f.perk) return;
+  f.perk = PERKS[n];
+  f.pt = Math.max(f.pt, REST_MS - 900); // chosen, so get on with it
+  Snd.star();
+}
+
 /* ============================ fight logic ================================ */
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -878,6 +1534,9 @@ function oppSpeed(f) {
 
 function chooseAction(f) {
   const o = f.opp, R = f.R.fight, sp = oppSpeed(f);
+  // On a timer, and once early if you are running away with it: the best part of
+  // a fight should not be something only the people losing it get to see.
+  if (R.sig && o.chain === 0 && (o.sigIn <= 0 || (!o.sigSeen && o.hp / o.max < 0.6))) { callSig(f); return; }
   if (Math.random() < R.guard && o.chain === 0) {
     o.state = 'guard'; o.t = 0; o.dur = rnd(500, 1100) * sp;
     return;
@@ -891,11 +1550,64 @@ function idleGap(f) {
   f.opp.state = 'idle'; f.opp.t = 0;
   f.opp.dur = rnd(R.gap[0], R.gap[1]) * sp;
   f.opp.chain = 0;
+  f.streak = 0; f.hits = 0; f.lastAim = null;
 }
+
+/* ---------------------------------------------------------------------------
+   Signature moves.
+
+   Announced first, always: an arm in the air and the name across the screen.
+   Everything here can take a third of your health, and the deal is that you were
+   told. Each one also has a right answer that leaves him worse off than if he
+   had never tried it, which is what makes them something to look forward to
+   rather than something to sit out.
+------------------------------------------------------------------------- */
+function callSig(f) {
+  const o = f.opp;
+  o.state = 'call'; o.t = 0; o.dur = 850; o.sigHit = false; o.cracks = 0;
+  o.sigIn = rnd(SIG_AGAIN[0], SIG_AGAIN[1]); o.sigSeen = true;
+  say(f.R.fight.sig.name + '!', 1000);
+  Snd.horn(); Snd.crowd(0.12);
+}
+function runSig(f) {
+  const o = f.opp, S = f.R.fight.sig;
+  o.t = 0;
+  if (S.kind === 'lift')        { o.state = 'lift'; o.dur = 1250; }
+  else if (S.kind === 'charge') { o.state = 'back'; o.dur = 800; Snd.rush(); }
+  else if (S.kind === 'wall')   { o.state = 'shield'; o.dur = 3400; Snd.crack(); }
+  else {
+    if (S.kind === 'dark') { f.dark = true; Snd.dark(); }
+    o.script = S.moves.slice(); nextScripted(f);
+  }
+}
+/** The next punch in a fixed run of them, or what happens when it runs out. */
+function nextScripted(f) {
+  const o = f.opp;
+  if (o.script && o.script.length) {
+    o.move = o.script.shift(); o.state = 'wind'; o.t = 0; o.dur = Math.max(140, o.move.tell * oppSpeed(f));
+    return;
+  }
+  const clean = o.script && !o.sigHit;
+  endScript(f);
+  if (clean) openUp(f, 1500, 'WIDE OPEN!'); else idleGap(f);
+}
+function endScript(f) { f.opp.script = null; f.dark = false; }
+function openUp(f, ms, msg) {
+  const o = f.opp;
+  o.state = 'stun'; o.t = 0; o.dur = ms; say(msg, 1000);
+}
+/** The moment to hit him. One definition, for the rules and for the flash. */
+function goldWindow(o) {
+  const p = o.t / o.dur;
+  return (o.state === 'lift' && p >= 0.72 && p < 0.92) || (o.state === 'charge' && p >= 0.78 && p < 0.98);
+}
+/** He is out of reach, or past reaching: the punch goes through air. */
+const outOfReach = (o) => o.state === 'back' || (o.state === 'charge' && !goldWindow(o));
 
 /** The moment a strike becomes active: did it land, get blocked, or miss? */
 function resolveStrike(f) {
-  const o = f.opp, y = f.you, mv = o.move;
+  const o = f.opp, y = f.you, mv = o.move, train = f.R.fight.sig && mv === f.R.fight.sig.moves[0] && f.R.fight.sig.kind === 'charge';
+  if (mv.k !== 'feint') o.swing = SWING_MS;
 
   if (mv.k === 'feint') {
     // A feint hits nothing. Its whole job is to make you move — and if it did,
@@ -916,13 +1628,21 @@ function resolveStrike(f) {
   if (dodging && rightWay) {
     // Dodged clean. They are wide open until they recover — this is where the
     // damage actually comes from, not from trading.
-    o.state = 'whiff'; o.t = 0; o.dur = 720;
+    const perfect = y.t <= P.perfect;
+    o.state = 'whiff'; o.t = 0; o.dur = o.script ? 260 : train ? 1400 : perfect ? 1050 : 720;
     Snd.miss();
-    say('DODGED', 550);
+    if (perfect) {
+      // Moved at the last possible moment. It buys a longer opening and some
+      // breath back, and the world slows down long enough to notice.
+      f.perfects += 1; y.hearts = Math.min(P.hearts, y.hearts + 3); y.gassedT = 0;
+      G.slow = 260; Snd.gold(); say('PERFECT!', 700);
+    } else say(train ? 'OFF THE RAILS!' : 'DODGED', 550);
     return;
   }
 
-  if (y.state === 'down') { idleGap(f); return; }
+  if (y.state === 'down') { endScript(f); idleGap(f); return; }
+
+  o.sigHit = true; f.streak = 0; f.hits = 0; f.lastAim = null;
 
   const blocked = held.block && mv.block && y.state !== 'dodge';
   const dmg = mv.dmg;
@@ -948,11 +1668,12 @@ function resolveStrike(f) {
 
   if (y.hp <= 0) { knockDownPlayer(f); return; }
 
-  o.state = 'recover'; o.t = 0; o.dur = mv.rec;
+  o.state = 'recover'; o.t = 0; o.dur = o.script ? Math.min(mv.rec, 340) : mv.rec;
 }
 
 function knockDownPlayer(f) {
   const y = f.you;
+  endScript(f); f.opp.state = 'cheer'; f.opp.t = 0;
   y.hp = 0; y.downs += 1; y.state = 'down'; y.t = 0;
   f.phase = 'downYou'; f.pt = 0; f.count = 0; f.mash = 0;
   Snd.down(); Snd.crowd(0.14);
@@ -962,10 +1683,12 @@ function knockDownPlayer(f) {
 
 function knockDownOpp(f) {
   const o = f.opp;
+  endScript(f); o.swing = 0;
   o.hp = 0; o.downs += 1; o.state = 'down'; o.t = 0;
   f.phase = 'downOpp'; f.pt = 0; f.count = 0;
   Snd.down(); Snd.crowd(0.20);
-  G.shake = 10; G.flash = 1;
+  G.shake = 10; G.flash = 1; G.stop = f.R.fight.glass ? 220 : 130;
+  if (f.R.fight.glass) { Snd.big(); Snd.star(); }
   if (o.downs >= 3) { finish(f, 'win', 'TKO'); }
 }
 
@@ -979,27 +1702,63 @@ function finish(f, result, why) {
 
 /** Land one of the player's punches. */
 function landPunch(f, aim, star) {
-  const o = f.opp, y = f.you;
+  const o = f.opp, y = f.you, gold = goldWindow(o);
   let dmg = star ? P.dmgStar : (aim === 'face' ? P.dmgFace : P.dmgBody);
   let kind = 'hit';
 
-  if (star) {
+  if (outOfReach(o)) {
+    y.hearts = Math.max(0, y.hearts - P.costMiss);
+    if (y.hearts === 0) y.gassedT = P.gassed;
+    Snd.miss(); say(o.state === 'back' ? 'TOO FAR' : 'TOO SOON', 450);
+    return;                               // a star thrown at nothing is not spent
+  }
+
+  if (gold) {
+    // The one moment that matters in a lift or a charge, and the reason to stand
+    // there and wait for it.
+    Snd.big(); Snd.gold(); G.stop = 120; o.from = y.punch === 'R' ? 'R' : 'L'; o.aim = aim;
+    if (star) y.stars -= 1;
+    if (o.state === 'charge' && (aim === 'body' || star)) {
+      f.spark = { x: OX, y: 150, r: 34, hot: true, t: 0 };
+      say('DERAILED!', 1000); o.flash = 1; knockDownOpp(f); return;
+    }
+    if (o.state === 'lift') y.stars = Math.min(P.maxStars, y.stars + 2);
+    dmg *= P.ctrMul; kind = 'counter';
+    openUp(f, 1500, o.state === 'lift' ? 'TIPPED IT! ★★' : 'STOPPED HIM!');
+  } else if (star) {
     y.stars -= 1;
     dmg = P.dmgStar; kind = 'star';
-    Snd.star(); Snd.big();
-    o.state = 'stun'; o.t = 0; o.dur = 1100;
-    say('STAR PUNCH!', 900);
+    Snd.star(); Snd.big(); G.stop = 100;
+    endScript(f);
+    openUp(f, 1100, 'STAR PUNCH!');
   } else if (o.state === 'wind' && o.move && o.move.ctr && o.t / o.dur >= 0.55) {
     // Countered mid-wind-up. The star is the reward for reading the tell, and
-    // it is the only way to earn one — you cannot grind them out.
+    // outside a signature move it is the only way to earn one — you cannot
+    // grind them out.
     dmg *= P.ctrMul; kind = 'counter';
     if (y.stars < P.maxStars) y.stars += 1;
-    o.state = 'stun'; o.t = 0; o.dur = 950;
-    Snd.big(); Snd.star();
-    say('COUNTER! ★', 900);
+    endScript(f);
+    Snd.big(); Snd.star(); G.stop = 80;
+    openUp(f, 950, 'COUNTER! ★');
   } else if (o.state === 'whiff' || o.state === 'stun') {
-    dmg *= P.whiffMul; kind = 'punish';
+    // Open. Swapping between face and body keeps it building; leaning on one
+    // button is worth the plain double.
+    f.streak = f.lastAim && f.lastAim !== aim ? Math.min(P.streakTop, f.streak + 1) : 0;
+    f.hits += 1; f.lastAim = aim; f.best = Math.max(f.best, f.hits);
+    dmg *= P.whiffMul * (1 + f.streak * P.streakMul); kind = 'punish';
     Snd.land();
+    if (f.hits >= 3) say(f.hits + ' HIT COMBO', 700);
+  } else if (o.state === 'shield') {
+    if (aim === 'face') {
+      dmg = 0; kind = 'guarded'; y.hearts = Math.max(0, y.hearts - P.costGuard);
+      Snd.block(); say('GO TO THE BODY', 500);
+    } else {
+      dmg = 0; kind = 'wall'; o.cracks += 1; o.flash = 0.6;
+      y.hearts = Math.max(0, y.hearts - P.costLand); Snd.crack();
+      G.shake = Math.max(G.shake, 3);
+      f.spark = { x: OX + (y.punch === 'R' ? 14 : -14), y: 140, r: 16, t: 0 };
+      if (o.cracks >= WALL) openUp(f, 1600, 'FIREWALL DOWN!');
+    }
   } else if (o.state === 'guard') {
     if (aim === 'face') {
       // Guard is up: the face is not available, and throwing at it is what
@@ -1017,14 +1776,14 @@ function landPunch(f, aim, star) {
   }
 
   if (dmg > 0) {
-    o.hp -= dmg; o.flash = 1;
+    const big = kind === 'star' || kind === 'counter';
+    o.hp -= dmg; o.flash = 1; o.aim = aim; o.from = y.punch === 'R' ? 'R' : 'L';
+    f.spark = { x: OX + (o.from === 'R' ? 12 : -12), y: aim === 'face' ? 78 : 142, r: big ? 32 : kind === 'punish' ? 22 : 16, hot: big, t: 0 };
     y.hearts = Math.max(0, y.hearts - P.costLand);
-    G.shake = Math.max(G.shake, kind === 'star' ? 8 : 2.5);
+    G.shake = Math.max(G.shake, kind === 'star' ? 8 : big ? 6 : 2.5);
     if (o.hp <= 0) { knockDownOpp(f); return; }
-    // A solid shot interrupts whatever they were doing.
-    if ((kind === 'counter' || kind === 'star') === false && o.state !== 'stun') {
-      if (dmg >= 8) { o.state = 'stun'; o.t = 0; o.dur = 420; }
-    }
+    // A solid shot interrupts whatever they were doing, short of a signature.
+    if (!big && o.state !== 'stun' && o.state !== 'lift' && !o.script && dmg >= 8) { o.state = 'stun'; o.t = 0; o.dur = 420; }
   }
   if (y.hearts === 0) y.gassedT = P.gassed;
 }
@@ -1053,7 +1812,7 @@ function tryAction(f, act) {
   if (act === 'face' || act === 'body') {
     if (y.gassedT > 0 || y.hearts <= 0) { Snd.miss(); say('OUT OF STEAM', 600); return; }
     y.state = 'punch'; y.t = 0; y.dur = P.punchWind + P.punchAct + P.punchRec;
-    y.punch = Math.random() < 0.5 ? 'L' : 'R';   // hands alternate for looks only
+    y.hand = y.hand === 'L' ? 'R' : 'L'; y.punch = y.hand;   // hands alternate for looks only
     y.aim = act; y.done = false;
   }
 }
@@ -1062,6 +1821,14 @@ function updateFight(dt) {
   const f = G.fight;
   if (!f) return;
   f.pt += dt;
+
+  if (f.phase !== 'fight') {
+    // The bell and the canvas stop the fight, not the frame it stopped on: let the
+    // hit flash fade and the glove come back.
+    const y = f.you, o = f.opp;
+    o.flash = Math.max(0, o.flash - dt / 220); o.swing = Math.max(0, o.swing - dt); y.flash = Math.max(0, y.flash - dt / 260);
+    if (y.state === 'punch' || y.state === 'star' || y.state === 'dodge') { y.t += dt; if (y.t >= y.dur) { y.state = 'idle'; y.t = 0; } }
+  }
 
   /* ---- phases that are not the fight itself ---- */
   if (f.phase === 'intro') {
@@ -1073,16 +1840,20 @@ function updateFight(dt) {
     return;
   }
   if (f.phase === 'rest') {
-    f.clock += dt;
+    // The clock is stopped: reading the catering table should not cost a place
+    // on the board.
     if (f.pt > REST_MS) {
+      const has = (id) => f.perk && f.perk.id === id;
       f.round += 1; f.roundLeft = ROUND_MS;
       f.you.hearts = P.hearts;
-      f.you.hp = Math.min(P.hp, f.you.hp + 25);
+      f.you.hp = Math.min(P.hp, f.you.hp + (has('tape') ? 50 : 25));
+      if (has('pizza')) f.you.stars = Math.min(P.maxStars, f.you.stars + 1);
       f.phase = 'ready'; f.pt = 0; Snd.bell();
     }
     return;
   }
   if (f.phase === 'downOpp') {
+    if (f.R.fight.glass) { if (f.pt > 1900) finish(f, 'win', 'One punch'); return; }
     f.clock += dt;
     const was = Math.floor(f.count);
     f.count += dt / 1000;
@@ -1107,7 +1878,7 @@ function updateFight(dt) {
     f.mash = Math.max(0, f.mash - dt / 4200);
     if (f.mash >= 1) {
       f.you.hp = P.upHp; f.you.hearts = P.hearts; f.you.state = 'idle'; f.you.t = 0;
-      f.phase = 'fight'; f.pt = 0; f.mash = 0;
+      f.phase = 'fight'; f.pt = 0; f.mash = 0; idleGap(f);
       say('UP!', 700);
       return;
     }
@@ -1122,8 +1893,8 @@ function updateFight(dt) {
   if (f.roundLeft <= 0) {
     Snd.bell();
     if (f.round >= ROUNDS) { finish(f, 'loss', 'Went the distance — you need the knockout'); return; }
-    f.phase = 'rest'; f.pt = 0; f.roundLeft = 0;
-    f.opp.state = 'idle'; f.opp.t = 0; f.you.state = 'idle';
+    f.phase = 'rest'; f.pt = 0; f.roundLeft = 0; f.perk = null; queued = null;
+    endScript(f); f.opp.state = 'idle'; f.opp.t = 0; f.you.state = 'idle';
     return;
   }
 
@@ -1133,7 +1904,7 @@ function updateFight(dt) {
   if (queued) { tryAction(f, queued); queued = null; }
   y.t += dt;
   if (y.gassedT > 0) y.gassedT -= dt;
-  if (y.state === 'idle' && y.hearts < P.hearts) y.hearts = Math.min(P.hearts, y.hearts + dt * P.regen);
+  if (y.state === 'idle' && y.hearts < P.hearts) y.hearts = Math.min(P.hearts, y.hearts + dt * P.regen * (f.perk && f.perk.id === 'coffee' ? 2 : 1));
   if (y.flash > 0) y.flash = Math.max(0, y.flash - dt / 260);
 
   if (y.state === 'punch' || y.state === 'star') {
@@ -1156,6 +1927,8 @@ function updateFight(dt) {
   if (f.phase !== 'fight') return;
   o.t += dt;
   if (o.flash > 0) o.flash = Math.max(0, o.flash - dt / 220);
+  if (o.swing > 0) o.swing = Math.max(0, o.swing - dt);
+  if (!o.script) o.sigIn -= dt;
 
   switch (o.state) {
     case 'idle':
@@ -1172,6 +1945,7 @@ function updateFight(dt) {
       break;
     case 'recover': {
       if (o.t >= o.dur) {
+        if (o.script) { nextScripted(f); break; }
         const R = f.R.fight;
         if (o.chain < R.combo - 1 && Math.random() < 0.72) { o.chain++; chooseAction(f); }
         else idleGap(f);
@@ -1179,7 +1953,24 @@ function updateFight(dt) {
       break;
     }
     case 'whiff':
-      if (o.t >= o.dur) idleGap(f);
+      if (o.t >= o.dur) { if (o.script) nextScripted(f); else idleGap(f); }
+      break;
+    case 'call':
+      if (o.t >= o.dur) runSig(f);
+      break;
+    case 'shield':
+      o.hp = Math.min(o.max, o.hp + dt * 0.005);
+      if (o.t >= o.dur) { say('REBOOTED', 700); o.script = f.R.fight.sig.moves.slice(); o.sigHit = true; nextScripted(f); }
+      break;
+    case 'lift':
+      // Nobody tipped it, so up it comes. Red, and still time to get out of the way.
+      if (o.t >= o.dur) { o.move = f.R.fight.sig.moves[0]; o.state = 'wind'; o.t = 0; o.dur = o.move.tell; }
+      break;
+    case 'back':
+      if (o.t >= o.dur) { o.state = 'charge'; o.t = 0; o.dur = f.R.fight.sig.moves[0].tell; Snd.rush(); }
+      break;
+    case 'charge':
+      if (o.t >= o.dur) { o.move = f.R.fight.sig.moves[0]; o.state = 'strike'; o.t = 0; o.dur = o.move.act; resolveStrike(f); }
       break;
     case 'stun':
       if (o.t >= o.dur) idleGap(f);
@@ -1194,15 +1985,15 @@ function onFightOver() {
 
   if (f.result === 'win') {
     if (f.i + 1 > progress()) setProgress(f.i + 1);
-    if (G.run && G.run.alive) {
-      G.run.total += secs;
+    if (G.run) {
+      G.run.total += secs; G.run.at = f.i + 1;
       if (f.i === ROSTER.length - 1) {
         // A circuit time only exists if every fight in it was in this run.
         queueScore(G.run.total, 'circuit');
         G.run = null;
       }
     }
-    queueScore(secs, f.R.id);
+    if (!f.R.fight.glass) queueScore(secs, f.R.id);
   } else if (G.run) {
     // A loss does not void the run — the time you spent losing still counts,
     // which is the honest way to price a retry.
@@ -1250,916 +2041,438 @@ document.getElementById('signSave').addEventListener('click', saveSign);
 initials.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveSign(); } });
 
 /* ============================ drawing ==================================== */
-const FLOOR = 236;          // where the opponent's feet sit
+const FLOOR = 238;          // where the opponent's feet sit
 const OX = W / 2;           // ring centre
+const HS = 0.86;            // how big a head is on a body, in the ring
+const PX = 2;               // one sprite pixel is this many canvas pixels, for everything painted
+const HEAD = "'Press Start 2P', 'Bungee', monospace", BODY = "'Silkscreen', 'IBM Plex Mono', monospace";
 
-function rr(x, y, w, h, r, fill) {
-  cx.fillStyle = fill;
-  cx.beginPath();
-  const rad = Math.min(r, w / 2, h / 2);
-  cx.moveTo(x + rad, y);
-  cx.arcTo(x + w, y, x + w, y + h, rad);
-  cx.arcTo(x + w, y + h, x, y + h, rad);
-  cx.arcTo(x, y + h, x, y, rad);
-  cx.arcTo(x, y, x + w, y, rad);
-  cx.closePath(); cx.fill();
-}
-function circle(x, y, r, fill) { cx.fillStyle = fill; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); }
-function ellipse(x, y, rx, ry, fill) { cx.fillStyle = fill; cx.beginPath(); cx.ellipse(x, y, rx, ry, 0, 0, 7); cx.fill(); }
 function text(s, x, y, size, fill, align, font) {
-  cx.font = `${size}px ${font || "'Bungee', cursive"}`;
+  cx.font = `${size}px ${font || HEAD}`;
   cx.fillStyle = fill; cx.textAlign = align || 'center'; cx.textBaseline = 'alphabetic';
   cx.fillText(s, x, y);
 }
-function mono(s, x, y, size, fill, align) {
-  text(s, x, y, size, fill, align, "'IBM Plex Mono', monospace");
+const mono = (s, x, y, size, fill, align) => text(s, x, y, size, fill, align, BODY);
+/** Headline with a hard drop shadow, cabinet style. */
+function shout(s, x, y, size, fill, align) {
+  text(s, x + size / 8, y + size / 8, size, '#0E0B12', align);
+  text(s, x, y, size, fill, align);
+}
+const box = (x, y, w, h, fill) => { cx.fillStyle = fill; cx.fillRect(x, y, w, h); };
+const frameBox = (x, y, w, h, col) => { box(x, y, w, 1, col); box(x, y + h - 1, w, 1, col); box(x, y, 1, h, col); box(x + w - 1, y, 1, h, col); };
+
+/* --- sprites ------------------------------------------------------------- */
+/* ⚠️ Every sprite is painted on the same coarse grid and stamped at PX, snapped
+   to it. Mixing pixel sizes, or letting one land between two, is what makes
+   pixel art look like a blurry photograph of pixel art.
+
+   Everything pixelled is painted once, kept, and stamped from then on, the way a
+   sprite sheet would be. A pose is a key, so a fighter bouncing on his toes costs
+   two paintings for the whole fight. */
+const SHEET = new Map();
+function sprite(key, w, h, paint) {
+  let c = SHEET.get(key);
+  if (c) { SHEET.delete(key); SHEET.set(key, c); return c; }     // most recently used goes last
+  c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'), im = g.createImageData(w, h);
+  paint(new Uint32Array(im.data.buffer));
+  g.putImageData(im, 0, 0);
+  SHEET.set(key, c);
+  if (SHEET.size > 160) SHEET.delete(SHEET.keys().next().value);
+  return c;
+}
+const snap = (v) => Math.round(v / PX) * PX;
+const stamp = (c, x, y) => cx.drawImage(c, snap(x), snap(y), c.width * PX, c.height * PX);
+
+const PALS = {};
+/** A fighter's colours, and the three swaps the cabinet would have done: white
+ *  for the frame he is hit, hot for a rally, and gloves-and-eyes for a blackout. */
+function palFor(R, kind) {
+  const key = R.id + kind;
+  if (PALS[key]) return PALS[key];
+  const p = paletteOf(R.look);
+  if (kind === 'white') for (let i = 0; i < 256; i++) if (p[i] && (i >> 3) !== INK) p[i] = pack(255, 252, 240);
+  if (kind === 'hot') for (let i = 0; i < 256; i++) if (p[i] && (i >> 3) !== INK) p[i] = pack((p[i] & 255) * 0.75 + 78, ((p[i] >> 8) & 255) * 0.66, ((p[i] >> 16) & 255) * 0.62);
+  if (kind === 'dark') for (let i = 0; i < 256; i++) if (p[i] && (i >> 3) !== GV) p[i] = (i >> 3) === WH && (i & 7) < 2 ? pack(190, 200, 235) : (i >> 3) === INK ? pack(24, 22, 44) : pack(12, 11, 24);
+  return (PALS[key] = p);
 }
 
-/* --- the ring ------------------------------------------------------------ */
-let crowdSeed = [];
-for (let i = 0; i < 150; i++) {
-  crowdSeed.push({ x: Math.random() * W, y: 34 + Math.random() * 52, r: 2 + Math.random() * 3.2, h: Math.random() });
-}
-
-function drawRing(t) {
-  // house
-  cx.fillStyle = '#05070B'; cx.fillRect(0, 0, W, H);
-
-  // crowd — dark heads that bob, brighter when the crowd is loud
-  const lively = 0.4 + Math.min(0.6, (G.fight ? G.fight.opp.downs + G.fight.you.downs : 0) * 0.2);
-  crowdSeed.forEach((c, i) => {
-    const bob = Math.sin(t / 420 + i) * 1.6;
-    const g = Math.floor(28 + c.h * 40 * lively);
-    circle(c.x, c.y + bob, c.r, `rgb(${g},${g + 4},${g + 10})`);
+const FW = 300, FH = 270, FY = 236;      // the frame a fighter is painted in, and where his feet are in it, in canvas pixels
+function fighterSprite(R, pose, st, kind) {
+  const key = 'F' + R.id + kind + JSON.stringify(pose) + JSON.stringify(st);
+  return sprite(key, FW / PX, FH / PX, (out) => {
+    const P = new Px(FW / PX, FH / PX);
+    P.at((FW / 2 + (pose.x || 0)) / PX, (FY + (pose.y || 0)) / PX, (pose.s || 1) / PX, pose.rot || 0, pose.sy);
+    fighterArt(P, R.look, pose, st, HS);
+    if (pose.big) strikeArt(P, R.look, ...pose.big);
+    P.rgba(palFor(R, kind), out);
   });
-
-  // apron / canvas floor, in perspective
-  const g = cx.createLinearGradient(0, 96, 0, H);
-  g.addColorStop(0, '#1B2430'); g.addColorStop(1, '#39506A');
-  cx.fillStyle = g;
-  cx.beginPath();
-  cx.moveTo(52, 96); cx.lineTo(W - 52, 96); cx.lineTo(W + 60, H); cx.lineTo(-60, H);
-  cx.closePath(); cx.fill();
-
-  // canvas floor lines, converging — cheap depth for two triangles' worth of work
-  cx.strokeStyle = 'rgba(255,255,255,.05)'; cx.lineWidth = 1;
-  for (let i = 1; i < 7; i++) {
-    const y = 96 + (H - 96) * (i / 7) * (i / 7);
-    cx.beginPath(); cx.moveTo(52 - (y - 96) * 0.6, y); cx.lineTo(W - 52 + (y - 96) * 0.6, y); cx.stroke();
-  }
-
-  // corner posts and ropes
-  [46, W - 46].forEach(x => { cx.fillStyle = '#4A5462'; cx.fillRect(x - 4, 60, 8, 60); });
-  const ropes = ['#D93B2B', '#E8E337', '#3FBF8F'];
-  ropes.forEach((c, i) => {
-    const y = 74 + i * 16;
-    cx.strokeStyle = c; cx.lineWidth = 3; cx.globalAlpha = 0.85;
-    cx.beginPath(); cx.moveTo(42, y); cx.lineTo(W - 42, y); cx.stroke();
+}
+/** Head and shoulders, for the card and the walk-out. */
+function bustSprite(R, mood, t, w, h, hs) {
+  const st = faceState(mood, { blink: blinkAt(R, t) }), beat = Math.floor(t / 420) % 2;
+  const pose = mood === 'wind' ? { l: [-23, -106], r: [25, -112], lr: 12, rr: 12 } : { l: [-26, -96 + beat], r: [26, -100 - beat], lr: 12, rr: 12 };
+  return sprite('B' + R.id + mood + st.blink + beat + w + h + hs, w, h, (out) => {
+    const P = new Px(w, h), up = -136 - (R.look.face.up || 36) * hs - 44 * hs;
+    P.at(w / 2, 4 - up, 1); fighterArt(P, R.look, pose, st, hs);
+    P.rgba(palFor(R, ''), out);
   });
-  cx.globalAlpha = 1;
+}
+function headSprite(R, mood, t, s, w, h) {
+  const st = faceState(mood, { blink: blinkAt(R, t) });
+  return sprite('H' + R.id + mood + st.blink + s + w + h, w, h, (out) => {
+    const P = new Px(w, h); P.at(w / 2, 45 * s, s); headArt(P, R.look, st);
+    P.rgba(palFor(R, ''), out);
+  });
+}
+/** Every few seconds, each on his own clock: eight people blinking together
+ *  reads as a glitch rather than as people. */
+function blinkAt(R, t) {
+  const n = ROSTER.indexOf(R), ph = ((t / 1000) + n * 1.7) % (3.2 + n * 0.37);
+  return ph < 0.13 ? 1 : 0;
 }
 
-/* --- heads --------------------------------------------------------------- */
-/* One head routine, driven by `look`, because seven near-identical draw
-   functions would drift the moment one of them got a fix. Everything that makes
-   a person recognisable here is a flag: the undercut, the glasses, the beard
-   length, the earrings. */
-/* ---------------------------------------------------------------------------
-   Faces.
-
-   One routine for all seven, driven entirely by `look`. Seven near-identical
-   draw functions would drift the moment one of them got a fix, and every
-   feature here is a parameter rather than a special case — so a new fighter is
-   an array entry, not new drawing code.
-
-   Two jobs, and they are separate:
-
-     - **Likeness.** Face shape, hair, facial hair, glasses and piercings are
-       the things people actually recognise each other by, so each is its own
-       set of numbers rather than a style keyword. Casey is not "the one with
-       glasses", he is a 1.38-width thin metal rectangle and a 23-long beard.
-
-     - **Expression.** The face has to say what the fighter is about to do, half
-       a second before he does it. Brows, eyes, jaw and head angle all move on
-       `mood`, and the wind-up is deliberately the loudest of them.
-
-   `fx` carries what the fight knows and the look does not: how hurt he is, and
-   which way he is leaning.
-------------------------------------------------------------------------- */
-function drawHead(x, y, s, look, mood, t, fx) {
-  fx = fx || {};
-  const dmg = Math.max(0, Math.min(1, fx.dmg || 0));   // 0 fresh .. 1 out on his feet
-  const turn = Math.max(-1, Math.min(1, fx.turn || 0));
-  const seed = look.seed || 0;
-
-  const skin = look.skin, hair = look.hair;
-  const F = look.face || { w: 1, jaw: 1, chin: 0.4, cheek: 0.5, chins: 0 };
-  const C = look.crop || { style: 'short', vol: 1, part: 0, temples: 0, overEar: 0 };
-  const B = look.beard || { type: 'none', len: 0 };
-  const BR = look.brow || { th: 1, angle: 0.08, gap: 1 };
-  const LP = look.lips || { w: 1, th: 1 };
-  const NS = look.nose || { w: 1, len: 1, ring: null };
-  const beardCol = B.col || hair;
-
-  const fw = F.w;                       // face width multiplier
-  const shadow = shade(skin, -30);
-  const deep = shade(skin, -52);
-
-  // Local coordinate helper. Everything below is written in "face units" so a
-  // face can be widened without every feature having to be moved by hand.
-  const px = (dx) => x + dx * s * fw + turn * 1.6 * s;
-  const py = (dy) => y + dy * s;
-  const P2 = (dx, dy) => [px(dx), py(dy)];
-
-  /* -- blink -------------------------------------------------------------
-     Every 3-4 seconds, offset per fighter so seven of them on a card do not
-     blink in unison, which reads as a glitch rather than as people. */
-  const period = 3.2 + seed * 0.37;
-  const bph = ((t / 1000) + seed * 1.7) % period;
-  const blink = bph < 0.15 ? Math.sin((bph / 0.15) * Math.PI) : 0;
-
-  /* -- what the mood does to the face ------------------------------------ */
-  // jaw: how far the mouth is open. brow: down(+) or up(-). squint: eyes closing.
-  let jaw = 0, browDrop = 0, squint = 0, sneer = 0;
-  if (mood === 'wind')      { jaw = 0.85; browDrop = 1.0;  squint = 0.25; sneer = 1; }
-  else if (mood === 'guard'){ jaw = 0.05; browDrop = 0.75; squint = 0.35; }
-  else if (mood === 'hit')  { jaw = 0.55; browDrop = -0.9; squint = 0.85; }
-  else if (mood === 'stun') { jaw = 0.75; browDrop = -0.5; squint = 0; }
-  else if (mood === 'down') { jaw = 0.6;  browDrop = -0.3; squint = 0; }
-
-  // Breathing: faster and deeper the more damage he has taken. It is the
-  // cheapest way to make a fighter look like he is in trouble.
-  const breath = Math.sin(t / (mood === 'idle' ? 620 - dmg * 260 : 420)) * (0.35 + dmg * 0.5);
-
-  /* -- ears (behind the face) -------------------------------------------- */
-  const earX = 11.2 * fw;
-  const earHidden = (C.overEar || 0) > 0.6;
-  if (!earHidden) {
-    [-1, 1].forEach(d => {
-      ellipse(px(d * earX), py(2.4), 2.4 * s, 3.6 * s, shade(skin, -14));
-      ellipse(px(d * earX), py(2.6), 1.1 * s, 1.9 * s, shade(skin, -30));
-    });
-  }
-
-  /* -- neck --------------------------------------------------------------- */
-  cx.fillStyle = shade(skin, -16);
-  cx.fillRect(px(-4.6), py(10), 9.2 * s * fw, 8 * s);
-
-  /* -- face --------------------------------------------------------------- */
-  // A single path with a tapered jaw. `chin` pulls the point in, `jaw` widens
-  // the corners, `cheek` pushes the mid-face out.
-  const jw = 9.9 * F.jaw, ck = 11.3 + F.cheek * 1.1, cn = 5.6 * (1 - F.chin * 0.42);
-  cx.fillStyle = skin;
-  cx.beginPath();
-  cx.moveTo(...P2(0, -14.2));
-  cx.bezierCurveTo(...P2(ck * 0.72, -14.0), ...P2(ck, -3.4), ...P2(ck * 0.97, 3.2));
-  cx.bezierCurveTo(...P2(jw, 9.6), ...P2(cn, 14.6), ...P2(0, 15.2 + F.chin * 0.8));
-  cx.bezierCurveTo(...P2(-cn, 14.6), ...P2(-jw, 9.6), ...P2(-ck * 0.97, 3.2));
-  cx.bezierCurveTo(...P2(-ck, -3.4), ...P2(-ck * 0.72, -14.0), ...P2(0, -14.2));
-  cx.fill();
-
-  // Cheeks, for the fuller faces. Two soft blooms rather than a wider oval —
-  // a wide oval reads as a balloon, cheeks read as a person.
-  if (F.cheek > 0.55) {
-    cx.save(); cx.clip();
-    cx.globalAlpha = 0.16 * F.cheek;
-    ellipse(px(-6.4), py(4.4), 4.6 * s, 3.6 * s, shade(skin, 26));
-    ellipse(px(6.4), py(4.4), 4.6 * s, 3.6 * s, shade(skin, 26));
-    cx.globalAlpha = 1; cx.restore();
-  }
-  // Double chin.
-  if (F.chins > 0.1) {
-    cx.fillStyle = skin;
-    cx.beginPath();
-    cx.ellipse(px(0), py(14.2), jw * 0.78 * s, (2.2 + F.chins * 2.6) * s, 0, 0, Math.PI);
-    cx.fill();
-    cx.globalAlpha = 0.13; cx.strokeStyle = deep; cx.lineWidth = 1.2 * s;
-    cx.beginPath(); cx.moveTo(px(-4.4), py(12.6)); cx.quadraticCurveTo(px(0), py(14.4), px(4.4), py(12.6));
-    cx.stroke(); cx.globalAlpha = 1;
-  }
-  // Shading down the side away from the light, plus a brow ridge.
-  cx.save();
-  cx.beginPath();
-  cx.moveTo(...P2(0, -14.2));
-  cx.bezierCurveTo(...P2(ck * 0.72, -14.0), ...P2(ck, -3.4), ...P2(ck * 0.97, 3.2));
-  cx.bezierCurveTo(...P2(jw, 9.6), ...P2(cn, 14.6), ...P2(0, 15.2));
-  cx.bezierCurveTo(...P2(-cn, 14.6), ...P2(-jw, 9.6), ...P2(-ck * 0.97, 3.2));
-  cx.bezierCurveTo(...P2(-ck, -3.4), ...P2(-ck * 0.72, -14.0), ...P2(0, -14.2));
-  cx.clip();
-  cx.globalAlpha = 0.09; cx.fillStyle = '#000';
-  cx.fillRect(px(-ck - 1), py(-15), 4.6 * s * fw, 32 * s);
-  cx.globalAlpha = 0.07;
-  cx.fillRect(px(-ck - 1), py(-15), 26 * s * fw, 3.4 * s);   // under the hairline
-  cx.globalAlpha = 1;
-  cx.restore();
-
-  /* -- hair --------------------------------------------------------------- */
-  const vol = C.vol == null ? 1 : C.vol;
-  const part = C.part || 0;
-  const capTop = -13.6 - vol * 1.9;
-
-  const cap = (rx, ry, dy, col) => {
-    cx.fillStyle = col;
-    cx.beginPath();
-    cx.ellipse(px(0), py(dy), rx * s * fw, ry * s, 0, Math.PI, Math.PI * 2);
-    cx.fill();
-  };
-
-  /* ⚠️ Put a forehead back.
-     The hair mass is drawn as a cap over the whole skull, which took the
-     hairline down to about y=-2.6 — BELOW the eyebrows at roughly -6. Everyone
-     came out with no forehead at all. This paints skin back in from the
-     hairline down, narrower than the head so hair still shows at the temples,
-     and it is called after each style's mass but before its fringe, so a
-     fringe still falls over the forehead rather than being erased by it.
-     `crop.hairline` raises it (a receding hairline) or lowers it (a lot of
-     hair worn low). */
-  const forehead = () => {
-    cx.fillStyle = skin;
-    cx.beginPath();
-    cx.ellipse(px(0), py(-1.4), 8.6 * s * fw, (7.1 + (C.hairline || 0)) * s, 0, Math.PI, Math.PI * 2);
-    cx.fill();
-  };
-
-  if (C.style === 'bald') {
-    // Horseshoe: cropped round the sides and back, bare on top.
-    cx.fillStyle = hair;
-    cx.beginPath();
-    cx.ellipse(px(0), py(-1.5), (ck + 0.5) * s * fw, 12.4 * s, 0, Math.PI * 0.80, Math.PI * 2.20);
-    cx.fill();
-    cx.fillStyle = skin;
-    cx.beginPath();
-    cx.ellipse(px(0), py(-3.6), (ck - 1.9) * s * fw, 11.0 * s, 0, Math.PI, Math.PI * 2);
-    cx.fill();
-    cx.globalAlpha = 0.14;
-    ellipse(px(-3.2), py(-9.4), 4.4 * s, 2.2 * s, '#FFF');   // the shine that says bald
-    cx.globalAlpha = 1;
-  } else if (C.style === 'undercut') {
-    // Tight at the sides, height on top swept back off a hard part. The two
-    // have to contrast or it just reads as a dark cap — so the sides go
-    // LIGHTER, not darker, which is what short hair over scalp actually does.
-    cx.fillStyle = shade(hair, 30);
-    cx.beginPath();
-    cx.ellipse(px(0), py(-2.2), (ck - 0.4) * s * fw, 10.2 * s, 0, Math.PI, Math.PI * 2);
-    cx.fill();
-    cx.fillStyle = hair;
-    cx.beginPath();
-    cx.moveTo(...P2(-9.4, -8.6));
-    cx.bezierCurveTo(...P2(-8.4, capTop - 2), ...P2(8.6, capTop - 2.6), ...P2(10.2, -9.2));
-    cx.bezierCurveTo(...P2(5.6, -12.4), ...P2(-4.6, -12.8), ...P2(-9.4, -8.6));
-    cx.fill();
-    cap(9.9, 9.4 * vol, -6.4, hair);
-    forehead();
-    // the swept quiff at the front
-    cx.globalAlpha = 0.35; cx.fillStyle = shade(hair, 26);
-    cx.beginPath();
-    cx.moveTo(...P2(-7.8, -10.8));
-    cx.quadraticCurveTo(...P2(-1.5, capTop - 2.2), ...P2(6.2, -12.4));
-    cx.quadraticCurveTo(...P2(-1, -11.8), ...P2(-7.8, -10.8));
-    cx.fill(); cx.globalAlpha = 1;
-  } else if (C.style === 'sweep') {
-    // A lot of hair, high at the front and pushed across.
-    cap(ck + 1.4, 14.6 * vol, -2.6, hair);
-    forehead();
-    cx.fillStyle = hair;
-    cx.beginPath();
-    cx.ellipse(px(part * -3.6), py(-12.6), 7.8 * s, 5.0 * s, part * -0.34, 0, 7);
-    cx.fill();
-    cx.globalAlpha = 0.16; cx.fillStyle = '#FFF';
-    cx.beginPath(); cx.ellipse(px(part * -4.6), py(-11.6), 4.4 * s, 1.5 * s, part * -0.34, 0, 7); cx.fill();
-    cx.globalAlpha = 1;
-  } else if (C.style === 'part') {
-    // Side-parted and wavy, long enough to cover the ears.
-    cap(ck + 1.0, 14.2 * vol, -2.2, hair);
-    forehead();
-    cx.fillStyle = hair;
-    const over = 4 + (C.overEar || 0) * 7;
-    cx.fillRect(px(-ck - 1.0), py(-4), 3.6 * s, over * s);
-    cx.fillRect(px(ck - 2.6), py(-4), 3.6 * s, over * s);
-    // the part itself
-    cx.globalAlpha = 0.30; cx.strokeStyle = shade(hair, -34); cx.lineWidth = 1.4 * s;
-    cx.beginPath(); cx.moveTo(px(part * 3.4), py(-13.4)); cx.quadraticCurveTo(px(part * 6.6), py(-9), px(part * 8.4), py(-5));
-    cx.stroke(); cx.globalAlpha = 1;
-  } else if (C.style === 'back') {
-    // Long, and pulled back off the face — the bundle sits behind the jaw.
-    // Tied behind — one bundle, low and mostly hidden behind the jaw.
-    ellipse(px(10.2), py(2.8), 3.3 * s, 5.0 * s, shade(hair, -14));
-    cap(ck + 0.4, 13.6 * vol, -2.0, hair);
-    cx.globalAlpha = 0.34; cx.strokeStyle = shade(hair, -42); cx.lineWidth = 1.1 * s;
-    for (let i = -3; i <= 3; i++) {
-      cx.beginPath();
-      cx.moveTo(px(i * 2.6), py(-13.2));
-      cx.quadraticCurveTo(px(i * 3.4), py(-7.4), px(9.2), py(-1.6));
-      cx.stroke();
+/* --- the venue ----------------------------------------------------------- */
+/* A show floor rather than a boxing hall: truss, moving lights, a crowd in the
+   dark. Four paintings of it, cycled, so the beams sweep and the heads bob
+   without a gradient or a soft edge anywhere. */
+const rgb = (h) => pack(...hex3(h));
+const mixHex = (a, b, k) => { const p = hex3(a), q2 = hex3(b); return pack(...p.map((v, i) => v + (q2[i] - v) * k)); };
+const VW = W / PX, VH = H / PX, CROWD = [];
+for (let r = 0; r < 4; r++) for (let i = 0; i < 31; i++) {
+  const h = Math.abs(Math.sin(r * 91.7 + i * 37.3) * 1e4) % 1;
+  CROWD.push({ x: -2 + i * 7 + (r & 1) * 3 + Math.round(h * 2), y: 30 + r * 6, h, r });
+}
+function venue(ph, dark) {
+  return sprite('V' + ph + (dark ? 'd' : ''), VW, VH, (o) => {
+    const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < VW && y < VH) o[y * VW + x] = c; };
+    const rect = (x, y, w, h, c) => { for (let v = y; v < y + h; v++) for (let u = x; u < x + w; u++) set(u, v, c); };
+    const mid = VW / 2, wall = ['#07060F', '#0C0A1C', '#131029'];
+    [0, 20, 36].forEach((y, i) => rect(0, y, VW, VH - y, rgb(wall[i])));
+    // truss, and what is hanging on it
+    const steel = ['#4B5568', '#7C889C', '#2A3140'].map(rgb);
+    rect(0, 14, VW, 1, steel[1]); rect(0, 19, VW, 1, steel[0]);
+    for (let x = 0; x < VW; x++) { const k = x % 10; set(x, k < 5 ? 14 + k : 23 - k, steel[0]); }
+    const cols = ['#8BC542', '#E8E337', '#7B4BD1', '#4FD1E0', '#E0552F', '#8BC542'];
+    for (let i = 0; i < 6; i++) {
+      const x = 17 + i * 35, a = Math.sin(ph / 4 * Math.PI * 2 + i * 1.3) * 0.55;
+      if (!dark) for (let y = 24; y < 56; y++) { const d = y - 24, m = Math.round(x + a * d), wd = Math.round(1 + d * 0.17); rect(m - wd, y, wd * 2 + 1, 1, mixHex(y < 36 ? wall[1] : wall[2], cols[i], 0.3 - d * 0.005)); }
+      rect(x - 1, 20, 3, 3, steel[2]); rect(x - 1, 23, 3, 1, rgb(dark ? '#20242B' : cols[i]));
     }
-    cx.globalAlpha = 1;
-    forehead();
-  } else if (C.style === 'wave') {
-    cap(ck + 0.6, 13.6 * vol, -3.0, hair);
-    forehead();
-    cx.fillStyle = hair;
-    cx.beginPath(); cx.ellipse(px(4.6), py(-11.8), 6.2 * s, 4.2 * s, 0.40, 0, 7); cx.fill();
-    cx.beginPath(); cx.ellipse(px(-4.2), py(-12.2), 5.0 * s, 3.4 * s, -0.30, 0, 7); cx.fill();
-  } else { // short
-    cap(ck + 0.2, 13.2 * vol, -2.6, hair);
-    forehead();
-  }
-
-  // Receding temples — cut two notches of skin back into the hairline.
-  if (C.temples > 0 && C.style !== 'bald') {
-    // Cut the notches either side of the forehead, which is where a hairline
-    // actually recedes. They have to sit OUTSIDE the forehead shape or they do
-    // nothing at all.
-    cx.fillStyle = skin;
-    [-1, 1].forEach(d => {
-      cx.beginPath();
-      cx.ellipse(px(d * 8.9), py(-7.2), 3.1 * s * C.temples, 3.4 * s * C.temples, d * 0.5, 0, 7);
-      cx.fill();
+    // the house, bobbing
+    const seats = [['#231C3A', '#3E2C34'], ['#2B2345', '#5A3D3C'], ['#342A52', '#745046'], ['#3D325F', '#8E6452']];
+    CROWD.forEach((c, i) => {
+      const up = ((ph + i) & 1), y = c.y - up, k = dark ? 0.62 : 0, [sh, f] = seats[c.r];
+      const body = mixHex(c.h > 0.72 ? shadeHex(cols[i % 6], 0.34) : sh, '#07060F', k), face = mixHex(shadeHex(f, 0.75 + (i % 3) * 0.16), '#07060F', k), hair = mixHex(c.h > 0.5 ? '#1A1420' : '#33231F', '#07060F', k);
+      rect(c.x - 3, y + 2, 7, 5, body); rect(c.x - 1, y - 1, 3, 3, face); rect(c.x - 1, y - 2, 3, 1, hair); set(c.x - 2, y - 1, hair); set(c.x + 2, y - 1, hair);
+      if (c.h > 0.86 && up) { rect(c.x - 4, y - 2, 1, 5, face); rect(c.x + 4, y - 3, 1, 6, face); }
     });
-  }
-
-  /* -- eyes --------------------------------------------------------------- */
-  const eyeY = -1.6, ex = 4.9 * (BR.gap || 1);
-  const openBase = mood === 'wind' ? 3.5 : (mood === 'stun' ? 3.0 : 2.75);
-  const open = Math.max(0.08, openBase * (1 - squint * 0.8) * (1 - blink * 0.94));
-
-  if (mood === 'down') {
-    // Flat crosses. A man on the canvas with alert eyes reads as a man having
-    // a lie down, which is not the same thing.
-    cx.strokeStyle = '#20140E'; cx.lineWidth = 1.7 * s; cx.lineCap = 'round';
-    [-1, 1].forEach(d => {
-      const cxx = px(d * ex), cyy = py(eyeY);
-      cx.beginPath();
-      cx.moveTo(cxx - 2.7 * s, cyy - 2.7 * s); cx.lineTo(cxx + 2.7 * s, cyy + 2.7 * s);
-      cx.moveTo(cxx + 2.7 * s, cyy - 2.7 * s); cx.lineTo(cxx - 2.7 * s, cyy + 2.7 * s);
-      cx.stroke();
-    });
-  } else if (mood === 'stun') {
-    // Spiral eyes. Cartoon shorthand, and instantly readable at this size.
-    [-1, 1].forEach(d => {
-      ellipse(px(d * ex), py(eyeY), 3.4 * s, 3.4 * s, '#F6F1EA');
-      cx.strokeStyle = '#20140E'; cx.lineWidth = 1.15 * s; cx.lineCap = 'round';
-      cx.beginPath();
-      for (let i = 0; i <= 26; i++) {
-        const a2 = (i / 26) * Math.PI * 3.1 + t / 150 * d;
-        const r2 = (i / 26) * 3.0 * s;
-        const xx = px(d * ex) + Math.cos(a2) * r2, yy = py(eyeY) + Math.sin(a2) * r2;
-        i ? cx.lineTo(xx, yy) : cx.moveTo(xx, yy);
+    // the mat: flat pools of light, and the play triangle lying on the canvas
+    const mat = (dark ? ['#0B1020', '#0E152A', '#111A33'] : ['#2B4775', '#34578E', '#3F68A3']).map(rgb);
+    const edge = rgb(dark ? '#1A2440' : '#D9DEE8'), logo = rgb(dark ? '#101A2A' : '#7DB03C'), off = rgb(dark ? '#0A0C18' : '#1B2338');
+    for (let y = 50; y < VH; y++) {
+      const d = (y - 50) / (VH - 50), half = Math.round(79 + d * 59);
+      for (let x = 0; x < VW; x++) {
+        const u = Math.abs(x - mid + 0.5);
+        if (u > half) { if (u < half + 3) set(x, y, off); continue; }
+        if (u > half - 1) { set(x, y, edge); continue; }
+        const e = Math.hypot((x - mid) / 85, (y - 108) / 35), tx = (x - mid) / (1 + d * 0.5), ty = (y - 107) * 1.9;
+        set(x, y, tx > -29 && tx < 38 && Math.abs(ty) < (38 - tx) * 0.56 ? logo : mat[e < 0.7 ? 2 : e < 1.2 ? 1 : 0]);
       }
-      cx.stroke();
+    }
+    rect(mid - 79, 49, 158, 1, edge);
+    // posts and ropes
+    [20, VW - 24].forEach((x, i) => {
+      const c = i ? ['#E0553F', '#B22222', '#6E1420'] : ['#5A97F5', '#1F6FEB', '#123F92'];
+      rect(x, 29, 4, 30, steel[2]); rect(x + 1, 29, 1, 30, steel[1]);
+      rect(x - 1, 33, 6, 22, rgb(c[dark ? 2 : 1])); rect(x - 1, 33, 1, 22, rgb(c[dark ? 1 : 0])); rect(x + 4, 33, 1, 22, rgb(c[2]));
     });
-  } else if (mood === 'hit' && squint > 0.8) {
-    // Screwed shut.
-    cx.strokeStyle = deep; cx.lineWidth = 1.7 * s; cx.lineCap = 'round';
-    [-1, 1].forEach(d => {
-      cx.beginPath();
-      cx.moveTo(px(d * ex - 3.2), py(eyeY + 0.6));
-      cx.quadraticCurveTo(px(d * ex), py(eyeY - 1.6), px(d * ex + 3.2), py(eyeY + 0.6));
-      cx.stroke();
+    [['#F27A62', '#B62D24'], ['#F6F083', '#A79C1C'], ['#74DDAE', '#23806A']].forEach((c, i) => {
+      const y = 35 + i * 8, hi = rgb(dark ? shadeHex(c[1], 0.7) : c[0]), lo = rgb(dark ? shadeHex(c[1], 0.45) : c[1]);
+      rect(24, y, VW - 48, 1, hi); rect(24, y + 1, VW - 48, 1, lo);
+      for (let x = 0; x < 20; x++) { const yy = y + Math.floor((19 - x) * 0.55); set(x, yy, hi); set(x, yy + 1, lo); set(VW - 1 - x, yy, hi); set(VW - 1 - x, yy + 1, lo); }
     });
-  } else {
-    // Look toward whatever is coming, which is the only "aim" the face has.
-    const gaze = mood === 'guard' ? 0 : (mood === 'wind' ? turn * -1.1 : Math.sin(t / 1100 + seed) * 0.6);
-    [-1, 1].forEach(d => {
-      ellipse(px(d * ex), py(eyeY), 3.15 * s, open * s, '#F6F1EA');
-      cx.save();
-      cx.beginPath(); cx.ellipse(px(d * ex), py(eyeY), 3.15 * s, open * s, 0, 0, 7); cx.clip();
-      circle(px(d * ex + gaze), py(eyeY + 0.2), 1.55 * s, '#3A2A1E');
-      circle(px(d * ex + gaze), py(eyeY + 0.2), 0.85 * s, '#140D08');
-      circle(px(d * ex + gaze - 0.6), py(eyeY - 0.6), 0.42 * s, '#FFF');
-      cx.restore();
-      // upper lid, so nobody looks permanently startled
-      cx.fillStyle = skin;
-      cx.fillRect(px(d * ex - 3.4), py(eyeY) - open * s - 1.5 * s, 6.8 * s * fw, 1.7 * s);
-      cx.globalAlpha = 0.30; cx.strokeStyle = deep; cx.lineWidth = 0.9 * s;
-      cx.beginPath();
-      cx.moveTo(px(d * ex - 3.2), py(eyeY) - open * s);
-      cx.quadraticCurveTo(px(d * ex), py(eyeY) - open * s - 1.1 * s, px(d * ex + 3.2), py(eyeY) - open * s);
-      cx.stroke(); cx.globalAlpha = 1;
-    });
-  }
-
-  // Brows. The single loudest part of the telegraph.
-  cx.strokeStyle = shade(hair, -22); cx.lineWidth = 2.1 * s * (BR.th || 1); cx.lineCap = 'round';
-  const bd = browDrop * 1.9, ba = (BR.angle || 0.08);
-  [-1, 1].forEach(d => {
-    cx.beginPath();
-    cx.moveTo(px(d * (ex + 3.6)), py(eyeY - 5.6 + bd * 0.45 + d * ba * turn));
-    cx.quadraticCurveTo(px(d * (ex + 0.2)), py(eyeY - 6.6 + bd * 0.75),
-                        px(d * (ex - 3.3)), py(eyeY - 4.4 + bd * 1.05));
-    cx.stroke();
   });
-  // A furrow between them when he means it.
-  if (browDrop > 0.5) {
-    cx.globalAlpha = 0.22 * browDrop; cx.strokeStyle = deep; cx.lineWidth = 1.1 * s;
-    cx.beginPath(); cx.moveTo(px(-1.1), py(eyeY - 4.4)); cx.lineTo(px(-0.7), py(eyeY - 1.6));
-    cx.moveTo(px(1.1), py(eyeY - 4.4)); cx.lineTo(px(0.7), py(eyeY - 1.6));
-    cx.stroke(); cx.globalAlpha = 1;
-  }
+}
+const shadeHex = (h, k) => '#' + hex3(h).map(v => Math.min(255, Math.round(v * k)).toString(16).padStart(2, '0')).join('');
 
-  /* -- nose --------------------------------------------------------------- */
-  const nw = NS.w || 1, nl = NS.len || 1;
-  cx.strokeStyle = shadow; cx.lineWidth = 1.5 * s; cx.lineCap = 'round';
-  cx.beginPath();
-  cx.moveTo(px(-0.7), py(0.4));
-  cx.quadraticCurveTo(px(-2.4 * nw), py(4.4 * nl), px(0.5), py(5.2 * nl));
-  cx.stroke();
-  cx.globalAlpha = 0.5;
-  ellipse(px(-1.9 * nw), py(5.3 * nl), 0.8 * s, 0.6 * s, deep);
-  ellipse(px(1.9 * nw), py(5.3 * nl), 0.8 * s, 0.6 * s, deep);
-  cx.globalAlpha = 1;
-  if (NS.ring) {
-    const d = NS.ring === 'left' ? -1 : 1;
-    cx.strokeStyle = '#D9D3C6'; cx.lineWidth = 1.15 * s;
-    cx.beginPath(); cx.arc(px(d * 2.3 * nw), py(5.6 * nl), 1.7 * s, -0.6, Math.PI + 0.4); cx.stroke();
-  }
-
-  /* -- beard (under the mouth; the mouth is drawn over it) ---------------- */
-  const jawOpen = jaw * 2.6;
-  if (B.type === 'shadow' || B.type === 'stubble') {
-    cx.save();
-    cx.globalAlpha = B.type === 'shadow' ? 0.13 : 0.26;
-    cx.fillStyle = beardCol;
-    cx.beginPath();
-    cx.moveTo(...P2(-ck * 0.94, 1.4));
-    cx.bezierCurveTo(...P2(-jw, 9.6), ...P2(-cn, 14.6), ...P2(0, 15.2));
-    cx.bezierCurveTo(...P2(cn, 14.6), ...P2(jw, 9.6), ...P2(ck * 0.94, 1.4));
-    cx.quadraticCurveTo(...P2(0, 7.4), ...P2(-ck * 0.94, 1.4));
-    cx.fill();
-    cx.restore();
-  } else if (B.type !== 'none') {
-    const len = B.len || 10, flare = B.flare || 1, point = B.point || 0;
-    cx.fillStyle = beardCol;
-    if (B.type === 'circle' || B.type === 'goatee') {
-      // Chin patch, with the moustache added separately below. A goatee is
-      // narrower and sits lower than a circle beard — it does not reach the
-      // jaw corners, which is the whole difference between the two.
-      const narrow = B.type === 'goatee' ? 0.82 : 1;
-      cx.beginPath();
-      cx.ellipse(px(0), py((B.type === 'goatee' ? 10.4 : 9.0) + jawOpen * 0.4),
-                 5.1 * s * narrow, (4.6 + len * 0.15) * s * narrow, 0, 0, 7);
-      cx.fill();
-      // the two sides running up from the chin to the moustache
-      if (B.type === 'goatee') {
-        cx.beginPath();
-        cx.moveTo(...P2(-4.4, 6.6)); cx.quadraticCurveTo(...P2(-5.0, 10), ...P2(-3.4, 12.4));
-        cx.lineTo(...P2(3.4, 12.4)); cx.quadraticCurveTo(...P2(5.0, 10), ...P2(4.4, 6.6));
-        cx.quadraticCurveTo(...P2(0, 8.4), ...P2(-4.4, 6.6));
-        cx.fill();
-      }
-      cx.globalAlpha = 1;
-    } else {
-      // Jaw-following: short, full and long are the same shape at three lengths,
-      // widening as it falls for the long one.
-      // Hug the jaw. Starting at the cheekbone and flaring wider than the
-      // skull turned all four bearded fighters into one brown bib.
-      const w1 = ck * (B.type === 'short' ? 0.80 : 0.86);
-      const tip = 15.2 + len;
-      cx.beginPath();
-      cx.moveTo(...P2(-w1, 3.2));
-      cx.bezierCurveTo(...P2(-w1 * flare, 10 + len * 0.45), ...P2(-cn * flare, tip - 2), ...P2(0, tip + point * 2.2));
-      cx.bezierCurveTo(...P2(cn * flare, tip - 2), ...P2(w1 * flare, 10 + len * 0.45), ...P2(w1, 3.2));
-      // The upper edge dips low in the middle so the mouth is not buried.
-      cx.quadraticCurveTo(...P2(0, 11.4), ...P2(-w1, 3.2));
-      cx.fill();
-      // a little shape in it rather than one flat slab
-      cx.globalAlpha = 0.18; cx.strokeStyle = shade(beardCol, -34); cx.lineWidth = 1.2 * s;
-      for (let i = -2; i <= 2; i++) {
-        cx.beginPath();
-        cx.moveTo(px(i * 2.3), py(11.5));
-        cx.quadraticCurveTo(px(i * 2.8), py(13 + len * 0.5), px(i * 1.7), py(tip - 1.5));
-        cx.stroke();
-      }
-      cx.globalAlpha = 1;
-    }
-    // Moustache over the lip for everything except plain stubble.
-    if (B.type !== 'short') ellipse(px(0), py(6.9), 4.5 * s * (LP.w || 1), 1.8 * s, beardCol);
-    cx.globalAlpha = 0.22; cx.strokeStyle = shade(beardCol, -40); cx.lineWidth = 0.9 * s;
-    cx.beginPath(); cx.moveTo(px(-3.7), py(6.7)); cx.quadraticCurveTo(px(0), py(7.7), px(3.7), py(6.7));
-    cx.stroke(); cx.globalAlpha = 1;
-  }
-
-  /* -- mouth (over the beard, always) ------------------------------------- */
-  const my = 9.4 + breath * 0.15;
-  const lw = 4.3 * (LP.w || 1), lt = LP.th || 1;
-  const smile = look.smile || 'closed';
-  if (jaw > 0.3) {
-    // Open: a dark cavity with teeth at the top. Depth follows `jaw`, so the
-    // wind-up is a shout and a hit is a grunt.
-    const h = (1.6 + jawOpen * 1.15) * s;
-    ellipse(px(0), py(my + jawOpen * 0.42), lw * 0.92 * s, h, '#4A1C18');
-    ellipse(px(0), py(my - 0.5 + jawOpen * 0.10), lw * 0.80 * s, 1.05 * s, '#F2E9DE');
-    if (jaw > 0.6) ellipse(px(0), py(my + jawOpen * 0.86), lw * 0.62 * s, 0.8 * s, '#C86B62');  // tongue
-  } else if (smile === 'open' && mood === 'idle') {
-    // A real grin with teeth — two of the seven actually smile like this.
-    ellipse(px(0), py(my + 0.4), lw * 1.02 * s, 2.3 * s, '#4A1C18');
-    ellipse(px(0), py(my - 0.35), lw * 0.92 * s, 1.35 * s, '#F4ECE2');
-    cx.globalAlpha = 0.35; cx.strokeStyle = '#B8A99B'; cx.lineWidth = 0.7 * s;
-    for (let i = -2; i <= 2; i++) {
-      cx.beginPath(); cx.moveTo(px(i * 1.5), py(my - 1.6)); cx.lineTo(px(i * 1.5), py(my + 0.9)); cx.stroke();
-    }
-    cx.globalAlpha = 1;
-  } else {
-    cx.strokeStyle = '#7A3A2E'; cx.lineWidth = 1.9 * s * lt; cx.lineCap = 'round';
-    cx.beginPath();
-    if (smile === 'smirk') {
-      // Up one side only.
-      cx.moveTo(px(-lw), py(my + 0.5));
-      cx.quadraticCurveTo(px(0), py(my + 1.5), px(lw), py(my - 1.1));
-    } else {
-      const curve = mood === 'guard' ? -1.5 : (smile === 'closed' ? 1.7 : 0.6);
-      cx.moveTo(px(-lw), py(my));
-      cx.quadraticCurveTo(px(0), py(my + curve), px(lw), py(my));
-    }
-    cx.stroke();
-  }
-  if (sneer) {
-    // Nose wrinkle on the wind-up.
-    cx.globalAlpha = 0.24; cx.strokeStyle = deep; cx.lineWidth = 1.0 * s;
-    cx.beginPath(); cx.moveTo(px(-2.6), py(5.6)); cx.quadraticCurveTo(px(0), py(4.6), px(2.6), py(5.6));
-    cx.stroke(); cx.globalAlpha = 1;
-  }
-
-  /* -- damage ------------------------------------------------------------
-     Punch-Out told you how a fight was going by the state of the other man's
-     face, and it is far more readable than watching a bar. Swelling first,
-     then colour, then a cut. */
-  if (dmg > 0.18) {
-    const k = (dmg - 0.18) / 0.82;
-    cx.globalAlpha = 0.30 * k;
-    ellipse(px(-ex), py(eyeY + 3.3), 3.5 * s, 1.5 * s * (0.5 + k), '#8C3A2E');   // swelling under the eye
-    ellipse(px(ex), py(eyeY + 3.3), 3.1 * s, 1.3 * s * (0.5 + k), '#8C3A2E');
-    cx.globalAlpha = 0.20 * k;
-    ellipse(px(-6.9), py(4.0), 3.2 * s, 2.4 * s, '#C2483A');                     // colour in the cheeks
-    ellipse(px(6.9), py(4.0), 3.2 * s, 2.4 * s, '#C2483A');
-    cx.globalAlpha = 1;
-  }
-  if (dmg > 0.55) {
-    // A cut over the eye, and it runs.
-    const k = (dmg - 0.55) / 0.45;
-    cx.strokeStyle = '#A3231B'; cx.lineWidth = 1.5 * s;
-    cx.beginPath(); cx.moveTo(px(-ex - 2.6), py(eyeY - 6.4)); cx.lineTo(px(-ex + 1.4), py(eyeY - 5.2)); cx.stroke();
-    cx.globalAlpha = 0.75;
-    cx.fillStyle = '#8E1C15';
-    cx.fillRect(px(-ex - 1.0), py(eyeY - 5.4), 0.9 * s, (2.5 + k * 6) * s);
-    cx.globalAlpha = 1;
-  }
-  if (dmg > 0.30) {
-    // Sweat, falling on its own clock so it never lines up with the bobbing.
-    cx.globalAlpha = 0.55;
-    for (let i = 0; i < 3; i++) {
-      const ph = ((t / 900) + i * 0.37 + seed * 0.2) % 1;
-      const dx0 = [-8.4, 7.9, 4.2][i], dy0 = [-9, -10.4, -11.6][i];
-      ellipse(px(dx0), py(dy0 + ph * 13), 0.95 * s, 1.5 * s, '#BFE2F2');
-    }
-    cx.globalAlpha = 1;
-  }
-
-  /* -- glasses (over the beard and the damage, they sit on the face) ------ */
-  if (look.glasses) {
-    const G2 = look.glasses;
-    const gw = 5.05 * (G2.w || 1), gh = 4.05 * (G2.h || 1);
-    cx.lineWidth = 1.05 * s * (G2.th || 1);
-    cx.strokeStyle = G2.frame || '#23272E';
-    [-1, 1].forEach(d => {
-      cx.fillStyle = 'rgba(205,228,246,' + (G2.tint == null ? 0.07 : G2.tint) + ')';
-      cx.beginPath();
-      if (G2.shape === 'aviator') {
-        cx.ellipse(px(d * ex), py(eyeY + 0.4), gw * s, gh * s, 0, 0, 7);
-      } else {
-        // Rounded rectangle — square frames are a different face from round ones.
-        const rx0 = px(d * ex) - gw * s, ry0 = py(eyeY) - gh * s;
-        const rw = gw * 2 * s, rh = gh * 2 * s, rr0 = 1.6 * s;
-        cx.moveTo(rx0 + rr0, ry0);
-        cx.arcTo(rx0 + rw, ry0, rx0 + rw, ry0 + rh, rr0);
-        cx.arcTo(rx0 + rw, ry0 + rh, rx0, ry0 + rh, rr0);
-        cx.arcTo(rx0, ry0 + rh, rx0, ry0, rr0);
-        cx.arcTo(rx0, ry0, rx0 + rw, ry0, rr0);
-        cx.closePath();
-      }
-      cx.fill(); cx.stroke();
-      // a glint, so they read as glass rather than as holes
-      // A narrow diagonal streak. A wide one filled the lens and turned
-      // every bespectacled fighter into a man wearing two white tiles.
-      cx.globalAlpha = 0.16; cx.fillStyle = '#FFF';
-      cx.beginPath();
-      cx.moveTo(px(d * ex - gw * 0.55), py(eyeY + gh * 0.55));
-      cx.lineTo(px(d * ex - gw * 0.25), py(eyeY - gh * 0.75));
-      cx.lineTo(px(d * ex - gw * 0.02), py(eyeY - gh * 0.75));
-      cx.lineTo(px(d * ex - gw * 0.32), py(eyeY + gh * 0.55));
-      cx.closePath(); cx.fill(); cx.globalAlpha = 1;
-    });
-    cx.beginPath();
-    cx.moveTo(px(-ex + gw), py(eyeY)); cx.lineTo(px(ex - gw), py(eyeY));       // bridge
-    cx.moveTo(px(-ex - gw), py(eyeY - 0.4)); cx.lineTo(px(-earX * 0.94), py(eyeY + 1.0));  // arms
-    cx.moveTo(px(ex + gw), py(eyeY - 0.4)); cx.lineTo(px(earX * 0.94), py(eyeY + 1.0));
-    cx.stroke();
-  }
-
-  /* -- piercings (last; nothing should cover them) ------------------------ */
-  if (look.ear && look.ear.studs && !earHidden) {
-    const kind = look.ear.studs;
-    [-1, 1].forEach(d => {
-      if (kind === 'hoop') {
-        cx.strokeStyle = '#E4DCC6'; cx.lineWidth = 0.95 * s;
-        cx.beginPath(); cx.arc(px(d * earX * 0.99), py(5.6), 1.35 * s, 0, 7); cx.stroke();
-      } else {
-        circle(px(d * earX), py(5.9), 1.55 * s, '#E8E0C8');
-        cx.globalAlpha = 0.6; circle(px(d * earX - 0.4), py(5.5), 0.6 * s, '#FFF'); cx.globalAlpha = 1;
-      }
-    });
-  }
+function drawRing(t, dark) {
+  const loud = G.fight && (G.fight.phase === 'downOpp' || G.fight.phase === 'over');
+  stamp(venue(Math.floor(t / (loud ? 130 : 420)) % 4, dark), 0, 0);
 }
 
-function shade(hex, amt) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = Math.max(0, Math.min(255, (n >> 16) + amt));
-  const g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amt));
-  const b = Math.max(0, Math.min(255, (n & 255) + amt));
-  return `rgb(${r},${g},${b})`;
+/* --- small effects ------------------------------------------------------- */
+function burst(x, y, r, hot) {
+  r = Math.round(r / PX); const s = r * 2 + 4;
+  stamp(sprite('S' + r + (hot ? 'h' : ''), s, s, (out) => {
+    const Q = new Px(s, s), pts = [], in2 = [];
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + 0.2, k = i & 1 ? 0.46 : (i % 4 ? 0.8 : 1); pts.push([Math.cos(a) * r * k, Math.sin(a) * r * k]); in2.push([Math.cos(a) * r * k * 0.6, Math.sin(a) * r * k * 0.6]); }
+    Q.at(s / 2, s / 2, 1); Q.fill(Q.pg(pts), GV, 1); Q.fill(Q.pg(in2), WH, 0); Q.outline();
+    const p = new Uint32Array(256); p[GV * 8 + 1] = rgb(hot ? '#FFB020' : '#FFE94A'); p[WH * 8] = rgb('#FFFDF0'); p[INK * 8 + 1] = rgb(hot ? '#A3231B' : '#B86A12');
+    Q.rgba(p, out);
+  }), x - s, y - s);
+}
+/** A pixel star: the ones round a stunned head, and the ones you are holding. */
+function star(x, y, fill, k) {
+  x = snap(x); y = snap(y); k = k || 1;
+  [[3, 0, 1, 2], [0, 2, 7, 1], [1, 3, 5, 1], [2, 2, 3, 3], [1, 5, 2, 1], [4, 5, 2, 1]].forEach(([u, v, w, h]) => box(x + (u - 3) * k, y + (v - 3) * k, w * k, h * k, fill));
+}
+const CONFETTI = Array.from({ length: 70 }, (_, i) => ({ x: (i * 97) % W, v: 0.035 + (i % 7) * 0.008, p: (i * 53) % 300, c: ['#8BC542', '#E8E337', '#E0552F', '#4FD1E0', '#F4F1EA'][i % 5] }));
+function confetti(t) {
+  CONFETTI.forEach((c, i) => { const y = (c.p + t * c.v) % (H + 20) - 10; box(snap(c.x + Math.sin(t / 300 + i) * 5), snap(y), (Math.floor(t / 120 + i) & 1) ? 4 : 2, 2, c.c); });
 }
 
 /* --- the opponent -------------------------------------------------------- */
-function drawOpponent(f, t) {
-  const o = f.opp, L = f.R.look;
-  const s = 1.5 * (0.94 + L.build * 0.08);      // overall size
-  const bw = 26 * L.build;                      // body half-width
+/** What every state looks like. The shape has to be readable before the colour
+ *  is: a hook is pulled out wide, a body shot sinks, an uppercut sinks and
+ *  drops one hand. */
+function poseFor(f, t) {
+  const o = f.opp, raw = o.dur > 0 ? Math.min(1, o.t / o.dur) : 0, p = Math.floor(raw * 10) / 10, e = p * (2 - p);
+  const hurt = Math.min(1, o.downs * 0.28 + (1 - o.hp / o.max) * 0.55);
+  const beat = Math.floor(t / (330 - hurt * 110)) % 2, sway = Math.floor(t / 90) % 4, sw = [0, 2, 0, -2][sway];
+  const z = { l: [-25, -112 + beat * 2], r: [25, -118 + beat * 2], lr: 12, rr: 12, duck: beat * 2, rot: 0, hx: 0, hy: 0, hrot: 0, x: 0, y: 0, s: 1 };
+  let mood = 'idle', gaze = [0, 0, 0, -0.8, 0, 0, 0.8, 0][Math.floor(t / 600) % 8];
 
-  const p = o.dur > 0 ? Math.min(1, o.t / o.dur) : 0;
-  let lean = 0, drop = 0, bob = Math.sin(t / 380) * 1.4;
-  let mood = 'idle';
-  let armL = { x:-bw - 6, y:-58, r:9 }, armR = { x:bw + 6, y:-58, r:9 };
-  let strikeGlove = null;
+  const wind = (k) => {
+    mood = 'wind'; z.duck = 0;
+    if (k === 'hookL') { z.l = [-25 - 42 * e, -112 - 18 * e]; z.lr = 12 + Math.round(3 * e); z.rot = -0.08 * e; z.hrot = 0.08 * e; gaze = 1; }
+    else if (k === 'hookR') { z.r = [25 + 42 * e, -118 - 12 * e]; z.rr = 12 + Math.round(3 * e); z.rot = 0.08 * e; z.hrot = -0.08 * e; gaze = -1; }
+    else if (k === 'low') { z.duck = Math.round(14 * e); z.l = [-25 - 20 * e, -112 + 22 * e]; z.r = [25 + 20 * e, -118 + 28 * e]; z.lr = z.rr = 14; }
+    else if (k === 'upper') { z.duck = Math.round(18 * e); z.r = [25 + 17 * e, -118 + 34 * e]; z.rr = 12 + Math.round(5 * e); z.l = [-18, -128]; z.rot = 0.06 * e; }
+    else { z.r = [25 + 20 * e, -118 - 24 * e]; z.rr = 13; z.l = [-20, -106]; z.rot = 0.03 * e; }
+  };
 
-  if (o.state === 'guard') {
-    mood = 'guard';
-    armL = { x:-9, y:-74, r:10 }; armR = { x:9, y:-74, r:10 };
-  } else if (o.state === 'wind') {
-    mood = 'wind';
-    const k = o.move.k, e = p * p;
-    if (k === 'hookL') { lean = -7 * e; armL = { x:-bw - 18 * e, y:-66 - 6 * e, r:10 }; }
-    else if (k === 'hookR') { lean = 7 * e; armR = { x:bw + 18 * e, y:-66 - 6 * e, r:10 }; }
-    else if (k === 'low') { drop = 7 * e; armR = { x:bw + 8, y:-40 - 6 * e, r:10 }; armL = { x:-bw - 8, y:-40 - 6 * e, r:10 }; }
-    else if (k === 'upper') { drop = 10 * e; armR = { x:bw + 4, y:-26 - 4 * e, r:11 }; }
-    else { armR = { x:bw - 2, y:-62 - 4 * e, r:9.6 }; }
-  } else if (o.state === 'strike') {
-    mood = 'wind';
-    const e = Math.min(1, o.t / Math.max(1, o.dur));
-    // the glove comes at the camera: it grows and moves toward the middle
-    const gx = (o.move.k === 'hookL' ? -1 : o.move.k === 'hookR' ? 1 : 0) * (1 - e) * 30;
-    const gy = o.move.k === 'low' ? -18 : o.move.k === 'upper' ? -6 : -50;
-    strikeGlove = { x: gx, y: gy + e * 44, r: 10 + e * 22 };
-    lean = o.move.k === 'hookL' ? 6 : o.move.k === 'hookR' ? -6 : 0;
-  } else if (o.state === 'recover') {
-    mood = 'idle';
-    armL = { x:-bw - 4, y:-52, r:9 }; armR = { x:bw + 4, y:-52, r:9 };
-  } else if (o.state === 'whiff') {
-    mood = 'hit'; lean = Math.sin(t / 90) * 4;
-    armL = { x:-bw - 14, y:-40, r:9 }; armR = { x:bw + 14, y:-40, r:9 };
-  } else if (o.state === 'stun') {
-    mood = 'stun'; lean = Math.sin(t / 70) * 6; drop = 3;
-    armL = { x:-bw - 12, y:-34, r:9 }; armR = { x:bw + 12, y:-34, r:9 };
-  } else if (o.state === 'down') {
-    mood = 'down';
+  const swinging = o.swing > 0 && o.move && o.state !== 'down';
+  switch (swinging ? 'strike' : o.state) {
+    case 'guard': mood = 'guard'; z.l = [-13, -145 + beat]; z.r = [13, -142 + beat]; z.lr = z.rr = 14; break;
+    case 'shield': mood = 'guard'; z.l = [-13, -145]; z.r = [13, -142]; z.lr = z.rr = 14; z.duck = 3; break;
+    case 'wind': wind(o.move.k); break;
+    case 'strike': {
+      const k = o.move.k, side = k === 'hookL' ? -1 : 1; wind(k); mood = 'wind';
+      const q = Math.floor((1 - o.swing / SWING_MS) * 5) / 5;
+      const from = k === 'hookL' ? -48 : k === 'hookR' ? 48 : 16, y0 = k === 'low' ? -74 : k === 'upper' ? -40 : -112, y1 = k === 'upper' ? -92 : k === 'low' ? -26 : -46;
+      z.big = [side, Math.round(from * (1 - q) + (k === 'upper' ? 6 : 0)), Math.round(y0 + (y1 - y0) * q), Math.round(16 + q * 17)];
+      z[side < 0 ? 'hideL' : 'hideR'] = 1; z[side < 0 ? 'l' : 'r'] = [side * 34, -104];
+      z.rot = k === 'hookL' ? 0.09 : k === 'hookR' ? -0.09 : 0; z.duck = k === 'upper' ? 0 : k === 'low' ? 12 : 4;
+      break;
+    }
+    case 'recover': z.l = [-31, -100]; z.r = [31, -104]; break;
+    case 'whiff': mood = 'hit'; z.l = [-58, -92 + sw * 2]; z.r = [54, -78 - sw * 2]; z.rot = 0.05 * sw; z.hrot = 0.1 * sw; z.duck = 6; break;
+    case 'stun': mood = 'stun'; z.l = [-46, -82 + sw]; z.r = [46, -80 - sw]; z.rot = 0.045 * sw; z.hrot = -0.12 * sw; z.duck = 7; break;
+    case 'call': mood = 'wind'; z.r = [36, -172 - beat * 2]; z.l = [-27, -104]; break;
+    case 'back': z.s = 1 - 0.30 * e; z.y = -Math.round(46 * e); mood = 'guard'; break;
+    case 'charge': {
+      // Three hops from the ropes to your face.
+      const hop = Math.abs(Math.sin(p * Math.PI * 3)); mood = 'wind';
+      z.s = Math.round((0.70 + 0.42 * p) * 50) / 50; z.y = Math.round(-46 * (1 - p) - hop * 14); { const run = Math.floor(p * 6) % 2 ? 9 : -9; z.l = [-26, -112 + run]; z.r = [26, -112 - run]; } z.lr = z.rr = 14; z.rot = 0.04 * (Math.floor(p * 6) % 2 ? 1 : -1);
+      break;
+    }
+    case 'lift': {
+      mood = 'wind'; z.duck = 20; z.l = [-42, -76 + sw]; z.r = [42, -76 - sw]; z.lr = z.rr = 15; z.x = sw; break;
+    }
+    case 'cheer': z.l = [-46, -166 - beat * 5]; z.r = [46, -170 + beat * 5]; break;
+    case 'down': {
+      mood = 'down';
+      const T = f.phase === 'downOpp' ? f.pt : 9999, k = Math.min(1, Math.floor(Math.min(1, T / 430) * 6) / 6), far = f.R.fight.glass ? 40 : 18;
+      z.l = [-56, -150]; z.r = [58, -146]; z.rot = Math.round(-157 * k * k) / 100; z.sy = Math.round((1 - 0.32 * k) * 100) / 100;
+      z.x = Math.round(96 * k); z.y = Math.round(-Math.sin(k * Math.PI) * far) - (T > 430 && T < 520 ? 5 : 0) - Math.round(30 * k); z.duck = 0;
+      break;
+    }
   }
-
-  cx.save();
-  cx.translate(OX, FLOOR);
-
-  // shadow
-  cx.globalAlpha = 0.4; ellipse(0, 2, 34 * L.build, 7, '#05070B'); cx.globalAlpha = 1;
-
-  if (o.state === 'down') {
-    // flat out on the canvas, feet toward us
-    cx.save(); cx.translate(0, -10);
-    ellipse(0, 4, 46, 15, shade(L.trunk, -26));
-    ellipse(-16, -2, 16, 12, L.skin);
-    drawHead(24, -6, s * 0.82, L, 'down', t, { dmg: Math.min(1, 0.5 + o.downs * 0.25) });
-    circle(-34, 2, 11, L.glove); circle(30, 10, 11, L.glove);
-    cx.restore();
-    cx.restore();
-    return;
+  // Knocked back by the last one, whatever he was in the middle of.
+  if (o.flash > 0.3 && o.state !== 'down' && !swinging) {
+    const d = o.from === 'L' ? 1 : -1;
+    if (o.state !== 'stun') mood = 'hit';
+    if (o.aim === 'body') { z.duck += 7; z.hy = 3; } else { z.hx = d * 5; z.hrot = d * 0.18; }
   }
-
-  cx.translate(lean, bob + drop);
-
-  const rallyGlow = o.rally && o.state !== 'down';
-  if (rallyGlow) {
-    cx.globalAlpha = 0.16 + Math.sin(t / 140) * 0.06;
-    ellipse(0, -60, bw + 26, 62, '#FF4D3D');
-    cx.globalAlpha = 1;
-  }
-
-  // legs
-  rr(-bw * 0.62, -34, 15, 34, 5, shade(L.skin, -18));
-  rr(bw * 0.62 - 15, -34, 15, 34, 5, shade(L.skin, -18));
-  // boots
-  rr(-bw * 0.66, -8, 18, 10, 3, '#20242B');
-  rr(bw * 0.66 - 18, -8, 18, 10, 3, '#20242B');
-
-  // trunks
-  rr(-bw * 0.86, -60, bw * 1.72, 32, 7, L.trunk);
-  cx.fillStyle = L.belt; cx.fillRect(-bw * 0.86, -60, bw * 1.72, 6);
-
-  // torso
-  rr(-bw * 0.8, -96, bw * 1.6, 40, 10, L.skin);
-  // chest shading, so a flat colour does not read as cardboard
-  cx.globalAlpha = 0.10; rr(-bw * 0.8, -96, bw * 0.5, 40, 10, '#000'); cx.globalAlpha = 1;
-
-  // head
-  const headY = -114;
-  // Damage is cumulative across the fight, not just the current health bar —
-  // health resets on every knockdown, and a man who has been down twice should
-  // not look fresh again. Knockdowns carry most of the weight.
-  const dmg = Math.min(1, o.downs * 0.28 + (1 - o.hp / o.max) * 0.55);
-  drawHead(0, headY, s, L, mood, t, { dmg, turn: Math.max(-1, Math.min(1, lean / 7)) });
-
-  // arms and gloves
-  [[armL, -1], [armR, 1]].forEach(([a, side]) => {
-    cx.strokeStyle = shade(L.skin, -8); cx.lineWidth = 9;
-    cx.beginPath(); cx.moveTo(side * bw * 0.66, -90); cx.lineTo(a.x, a.y); cx.stroke();
-    circle(a.x, a.y, a.r, L.glove);
-    cx.globalAlpha = 0.25; circle(a.x - 2, a.y - 2, a.r * 0.55, '#FFF'); cx.globalAlpha = 1;
+  z.l = z.l.map(Math.round); z.r = z.r.map(Math.round);
+  ['rot', 'hrot'].forEach(k => { z[k] = Math.round(z[k] * 100) / 100; });
+  const st = faceState(mood, {
+    blink: blinkAt(f.R, t), gaze, dmg: hurt > 0.62 ? 2 : hurt > 0.34 ? 1 : 0,
+    sweat: hurt > 0.3 && o.state !== 'down' ? 1 + Math.floor(t / 200) % 3 : 0,
+    spin: mood === 'stun' ? Math.floor(t / 110) % 6 : 0,
   });
+  return { z, st, hurt };
+}
 
-  // hit flash
-  if (o.flash > 0) {
-    cx.globalAlpha = o.flash * 0.6;
-    rr(-bw * 0.9, -120, bw * 1.8, 120, 12, '#FFF');
-    cx.globalAlpha = 1;
+function drawOpponent(f, t) {
+  const o = f.opp, { z, st } = poseFor(f, t);
+  const lying = o.state === 'down', sw = lying ? 52 : Math.round(19 * f.R.look.build * z.s), sh = lying ? 7 : 3;
+  stamp(sprite('D' + sw + '-' + sh, sw * 2, sh * 2, (out) => {
+    for (let y = 0; y < sh * 2; y++) for (let x = 0; x < sw * 2; x++) { if (Math.hypot((x + 0.5 - sw) / sw, (y + 0.5 - sh) / sh) < 1) out[y * sw * 2 + x] = pack(18, 26, 48); }
+  }), OX - sw * PX + (lying ? -8 : z.x), FLOOR - sh * PX + (z.s < 1 ? Math.round(-46 * (1 - z.s) / 0.3) : 0) - (lying ? 14 : 0));
+
+  const kind = f.dark ? 'dark' : o.flash > 0.62 && !(o.swing > 0) ? 'white' : (o.rally && Math.floor(t / 130) % 2 ? 'hot' : '');
+  stamp(fighterSprite(f.R, z, st, kind), OX - FW / 2, FLOOR - FY);
+
+  if (o.state === 'stun') for (let i = 0; i < 4; i++) {
+    const a = t / 260 + i * Math.PI / 2; star(OX + Math.cos(a) * 34, 34 + Math.sin(a) * 7, Math.sin(a) > 0 ? '#FFE94A' : '#B89A1E');
   }
+  if (o.state === 'shield') drawShield(o, t);
 
-  // the incoming glove is drawn last, over everything, big
-  if (strikeGlove) {
-    cx.globalAlpha = 0.25;
-    circle(strikeGlove.x, strikeGlove.y, strikeGlove.r * 1.25, '#000');
-    cx.globalAlpha = 1;
-    circle(strikeGlove.x, strikeGlove.y, strikeGlove.r, L.glove);
-    cx.globalAlpha = 0.3; circle(strikeGlove.x - strikeGlove.r * 0.3, strikeGlove.y - strikeGlove.r * 0.3, strikeGlove.r * 0.4, '#FFF');
-    cx.globalAlpha = 1;
-  }
-
-  cx.restore();
-
+  const gold = goldWindow(o);
   // The tell. Colour is the whole readability of this game: yellow you may
-  // block, red you must move. Punch-Out had you learn that from animation
-  // alone; a break-room game gets three minutes of somebody's attention, so it
-  // says so out loud as well as animating it.
-  if (o.state === 'wind' && o.move.k !== 'feint') {
-    const warn = !o.move.block;
-    const a = 0.20 + 0.35 * Math.sin(Math.min(1, o.t / o.dur) * Math.PI);
-    cx.globalAlpha = a;
-    const side = o.move.dodge === 'L' ? -1 : o.move.dodge === 'R' ? 1 : 0;
-    cx.fillStyle = warn ? '#FF4D3D' : '#E8E337';
-    if (side === 0) { cx.fillRect(0, 96, W, 10); cx.fillRect(0, 96, 10, H - 96); cx.fillRect(W - 10, 96, 10, H - 96); }
-    else if (side < 0) cx.fillRect(0, 96, 22, H - 96);
-    else cx.fillRect(W - 22, 96, 22, H - 96);
-    cx.globalAlpha = 1;
+  // block, red you must move, and gold means hit him right now. Punch-Out had
+  // you learn that from animation alone; a break-room game gets three minutes of
+  // somebody's attention, so it says so out loud as well as animating it.
+  if (gold) { if (Math.floor(t / 50) % 2) { flashBars(0, '#FFC400', 14); } }
+  else if (o.state === 'wind' && o.move.k !== 'feint') {
+    const a = Math.sin(Math.min(1, o.t / o.dur) * Math.PI);
+    flashBars(o.move.dodge === 'L' ? -1 : o.move.dodge === 'R' ? 1 : 0, o.move.block ? '#E8E337' : '#FF4D3D', 4 + Math.round(a * 3) * 3);
+  } else if (o.state === 'charge' || o.state === 'lift') flashBars(0, '#FF4D3D', 5);
+}
+/** Bars down the side to move away to, stepped rather than faded. */
+function flashBars(side, col, w) {
+  cx.fillStyle = col;
+  const strip = (x, dir) => { for (let i = 0; i < w; i += 2) { const X = dir > 0 ? x + i : x - i - 2; if (i < w * 0.6) cx.fillRect(X, 26, 2, H - 46); else for (let y = 26; y < H - 20; y += 4) cx.fillRect(X, y + (i & 2), 2, 2); } };
+  if (side <= 0) strip(0, 1);
+  if (side >= 0) strip(W, -1);
+}
+function drawShield(o, t) {
+  const left = 3 - o.cracks, c = ['#FF4D3D', '#E8E337', '#7DF0B8'][left - 1] || '#FF4D3D', ph = Math.floor(t / 120) % 4;
+  cx.fillStyle = c;
+  for (let y = 24; y < 172; y += 4) for (let x = OX - 62; x < OX + 62; x += 4) {
+    const e = Math.hypot((x - OX) / 62, (y - 98) / 74); if (e > 1) continue;
+    const row = Math.floor(y / 12), brick = y % 12 < 4 || (x + (row & 1) * 12) % 24 < 4;
+    if (brick && (e > 0.86 || ((x / 4 + y / 4 + ph) & 3) === 0)) cx.fillRect(Math.round(x), y, 2, 2);
   }
+  for (let i = 0; i < 3; i++) box(OX - 17 + i * 12, 176, 10, 4, i < left ? c : '#20242B');
 }
 
 /* --- you ----------------------------------------------------------------- */
+function youPal(gassed) {
+  const key = 'you' + gassed;
+  if (PALS[key]) return PALS[key];
+  const p = new Uint32Array(256), put = (m, h, s) => ramp(h, s).forEach((c, i) => { p[m * 8 + i] = c; });
+  put(TP, '#2B303B'); put(HR, '#1C2029'); put(BT, '#8BC542'); put(GF, '#59616F'); put(WH, '#EFE9DE', true); put(GV, gassed ? '#E86FA8' : '#E8E337');
+  for (let i = 0; i < 5; i++) p[INK * 8 + i] = pack(14, 11, 18);
+  return (PALS[key] = p);
+}
+/** The back of a stagehand: black crew shirt, black cap, one ear in a headset. */
 function drawPlayer(f, t) {
-  const y = f.you;
-  let ox = 0, gy = 0, glL = { x:-64, y:284 }, glR = { x:64, y:284 };
-
+  const y = f.you, b = (Math.floor(t / 360) % 2) * 2;
+  let ox = 0, gy = b, l = [-58, 250 + b], r = [58, 250 + b], lr = 15, rr = 15;
   if (y.state === 'dodge') {
-    const e = Math.sin(Math.min(1, y.t / y.dur) * Math.PI);
-    ox = (y.punch === 'L' ? -1 : 1) * 40 * e;
-  } else if (y.state === 'hurt') {
-    ox = Math.sin(y.t / 40) * 5; gy = 8;
-  } else if (y.state === 'punch' || y.state === 'star') {
-    const windEnd = y.state === 'star' ? P.starWind : P.punchWind;
-    const total = y.dur;
-    const e = y.t < windEnd ? -(y.t / windEnd) * 0.25 : Math.sin(Math.min(1, (y.t - windEnd) / (total - windEnd)) * Math.PI);
-    const hand = y.punch === 'L' ? glL : glR;
-    hand.x += (y.punch === 'L' ? 1 : -1) * 46 * e;
-    hand.y -= (y.aim === 'face' ? 96 : 62) * e;
-  }
-  if (held.block && y.state === 'idle') { glL = { x:-26, y:262 }; glR = { x:26, y:262 }; }
+    const e = Math.sin(Math.min(1, y.t / y.dur) * Math.PI); ox = Math.round((y.punch === 'L' ? -1 : 1) * 46 * e); gy = Math.round(8 * e);
+  } else if (y.state === 'hurt') { ox = [4, -4, 3, -3][Math.floor(y.t / 45) % 4]; gy = 10; l = [-66, 262]; r = [66, 262]; }
+  else if (y.state === 'punch' || y.state === 'star') {
+    const w = y.state === 'star' ? P.starWind : P.punchWind, k = y.t < w ? -(y.t / w) * 0.2 : Math.sin(Math.min(1, (y.t - w) / (y.dur - w)) * Math.PI);
+    const e = Math.round(k * 6) / 6, L = y.punch !== 'R', hand = L ? l : r, to = y.aim === 'face' ? [L ? -6 : 6, 98] : [L ? -8 : 8, 152];
+    hand[0] = Math.round(hand[0] + (to[0] - hand[0]) * e); hand[1] = Math.round(hand[1] + (to[1] - hand[1]) * e);
+    const rad = Math.round(15 - 3 * Math.max(0, e) + (y.state === 'star' ? 5 : 0)); if (L) lr = rad; else rr = rad;
+  } else if (y.state === 'down') return;
+  else if (held.block) { l = [-19, 226 + b]; r = [19, 230 + b]; lr = rr = 17; }
 
-  cx.save();
-  cx.translate(ox, gy);
+  const gassed = y.gassedT > 0 || y.hearts <= 0, key = 'Y' + [gassed, l, r, lr, rr].join();
+  stamp(sprite(key, 110, 118, (out) => {
+    const Q = new Px(110, 118); Q.at(55, -32, 1 / PX);
+    const body = Q.layer(), sh = body.sp([[-52, 306], [-46, 288], [-26, 279], [0, 277], [26, 279], [46, 288], [52, 306]]);
+    body.fill(sh, TP, 1); body.rim(sh, -4, 1, 1, [TP]); Q.blit(body.outline());
+    [[-1, l, lr], [1, r, rr]].forEach(([d, h, rad]) => {
+      const A = Q.layer(), arm = A.limb(d * 48, 298, 11, h[0], h[1], Math.max(6, rad * 0.5)); A.fill(arm, TP, 1); A.rim(arm, -4, 0, 1, [TP]); Q.blit(A.outline());
+      gloveArt(Q, h[0], h[1], rad, d, [d * 48, 298]);
+    });
+    const hd = Q.layer(), k = hd.sp([[-16, 276], [-17, 262], [-12, 250], [0, 246], [12, 250], [17, 262], [16, 276], [0, 281]]);
+    hd.fill(k, HR, 1); hd.rim(k, -4, 0, 1, [HR]);
+    hd.fill(hd.rc(-18, 265, 36, 4), BT, 1, [HR]); hd.line([[-15, 256], [-8, 249.5], [0, 247.6], [8, 249.5], [15, 256]], GF, 1, 2);
+    const cup = hd.el(17, 263, 5, 7); hd.fill(cup, GF, 1); hd.dot(17, 261, BT, 0);
+    Q.blit(hd.outline());
+    Q.rgba(youPal(gassed), out);
+  }), OX - 110 + ox, 64 + gy);
 
-  // shoulders and the back of your head — a silhouette, so it never competes
-  // with the thing you are supposed to be reading
-  cx.fillStyle = '#10141A';
-  cx.beginPath();
-  cx.moveTo(W / 2 - 108, H); cx.quadraticCurveTo(W / 2 - 60, 272, W / 2 - 26, 268);
-  cx.lineTo(W / 2 + 26, 268); cx.quadraticCurveTo(W / 2 + 60, 272, W / 2 + 108, H);
-  cx.closePath(); cx.fill();
-  ellipse(W / 2, 268, 24, 22, '#161B22');
-
-  const gassed = y.gassedT > 0 || y.hearts <= 0;
-  const gloveCol = gassed ? '#E86FA8' : '#E8E337';
-  [glL, glR].forEach(g2 => {
-    circle(W / 2 + g2.x, g2.y, 17, gloveCol);
-    cx.globalAlpha = 0.25; circle(W / 2 + g2.x - 5, g2.y - 5, 7, '#FFF'); cx.globalAlpha = 1;
-    cx.globalAlpha = 0.35; cx.strokeStyle = '#000'; cx.lineWidth = 2;
-    cx.beginPath(); cx.arc(W / 2 + g2.x, g2.y, 17, 0, 7); cx.stroke(); cx.globalAlpha = 1;
-  });
-  cx.restore();
-
-  if (y.flash > 0) {
-    cx.globalAlpha = y.flash * 0.35; cx.fillStyle = '#FF4D3D'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1;
-  }
+  if (y.flash > 0.5) { cx.fillStyle = '#FF4D3D'; for (let q = 26; q < H - 20; q += 4) for (let x = (q & 4) ? 0 : 2; x < 64 - (q % 12) * 2; x += 4) { cx.fillRect(x, q, 2, 2); cx.fillRect(W - x - 2, q, 2, 2); } }
 }
 
 /* --- HUD ----------------------------------------------------------------- */
-function drawHUD(f) {
+function drawHUD(f, t) {
   const o = f.opp, y = f.you;
+  box(0, 0, W, 26, '#0B0910'); box(0, 26, W, 1, '#4B5568');
+  text(f.R.nick, 6, 12, 8, f.R.corner, 'left');
+  mono(f.R.name.toUpperCase(), 6, 22, 8, '#9AA3B2', 'left');
 
-  // opponent bar
-  cx.fillStyle = 'rgba(5,7,11,.75)'; cx.fillRect(0, 0, W, 26);
-  mono(f.R.nick, 8, 12, 9, f.R.corner, 'left');
-  mono(f.R.name.toUpperCase(), 8, 22, 8, 'rgba(139,148,163,.75)', 'left');
+  // his bar, with the last of the damage draining off behind it
+  const bw = 150, bx = W - bw - 7, left = Math.max(0, o.hp / o.max);
+  o.shown = Math.max(left, (o.shown == null ? left : o.shown) - 0.006);
+  frameBox(bx - 1, 4, bw + 2, 10, '#4B5568'); box(bx, 5, bw, 8, '#20242B');
+  box(bx, 5, Math.round(bw * o.shown), 8, '#F4F1EA');
+  box(bx, 5, Math.round(bw * left), 8, o.rally ? '#FF4D3D' : f.R.corner); box(bx, 5, Math.round(bw * left), 2, 'rgba(255,255,255,.35)');
+  for (let i = 0; i < 3; i++) box(bx + bw - 10 - i * 14, 17, 10, 5, i < o.downs ? '#FF4D3D' : '#2A3140');
+  mono('DOWNS', bx + bw - 46, 22, 8, '#9AA3B2', 'right');
 
-  const bw = 150, bx = W - bw - 8;
-  cx.fillStyle = '#20242B'; cx.fillRect(bx, 6, bw, 8);
-  cx.fillStyle = o.rally ? '#FF4D3D' : f.R.corner;
-  cx.fillRect(bx, 6, bw * Math.max(0, o.hp / o.max), 8);
-  cx.strokeStyle = 'rgba(255,255,255,.25)'; cx.lineWidth = 1; cx.strokeRect(bx + .5, 6.5, bw - 1, 7);
-  for (let i = 0; i < 3; i++) {
-    circle(bx + bw - 6 - i * 12, 20, 3.5, i < o.downs ? '#FF4D3D' : 'rgba(139,148,163,.3)');
-  }
-
-  // round and clock
   const secs = Math.max(0, Math.ceil(f.roundLeft / 1000));
-  mono(`R${f.round}`, W / 2 - 26, 13, 10, '#8B94A3', 'center');
-  text(String(secs).padStart(2, '0'), W / 2 + 12, 15, 14, secs <= 10 ? '#FF4D3D' : '#E8E337', 'center');
-  mono(fmt(f.clock / 1000), W / 2, 23, 8, 'rgba(139,148,163,.7)', 'center');
+  mono(`R${f.round}`, W / 2 - 22, 13, 8, '#9AA3B2');
+  text(String(secs).padStart(2, '0'), W / 2 + 6, 13, 8, secs <= 10 ? '#FF4D3D' : '#E8E337');
+  mono(fmt(f.clock / 1000), W / 2 - 4, 22, 8, '#9AA3B2');
 
   // your strip
-  cx.fillStyle = 'rgba(5,7,11,.8)'; cx.fillRect(0, H - 20, W, 20);
-  // hearts as a bar of ticks — a number would be read as a score
-  const hn = Math.max(0, Math.round(y.hearts));
-  for (let i = 0; i < P.hearts; i++) {
-    const on = i < hn;
-    cx.fillStyle = on ? (hn <= 6 ? '#FF4D3D' : '#E8637F') : 'rgba(139,148,163,.18)';
-    cx.fillRect(8 + i * 6, H - 15, 4, 10);
-  }
-  // your health
-  const pbw = 90, pbx = W - pbw - 8;
-  cx.fillStyle = '#20242B'; cx.fillRect(pbx, H - 15, pbw, 10);
-  cx.fillStyle = y.hp > 35 ? '#3FBF8F' : '#FF4D3D';
-  cx.fillRect(pbx, H - 15, pbw * Math.max(0, y.hp / P.hp), 10);
-  // stars
-  for (let i = 0; i < P.maxStars; i++) {
-    text('★', W / 2 - 20 + i * 18, H - 6, 13, i < y.stars ? '#E8E337' : 'rgba(139,148,163,.22)');
-  }
+  box(0, H - 20, W, 20, '#0B0910'); box(0, H - 21, W, 1, '#4B5568');
+  const hn = Math.max(0, Math.round(y.hearts)), col = y.gassedT > 0 ? '#E86FA8' : hn <= 6 ? '#FF4D3D' : '#E8637F';
+  // a pixel heart, then ticks: a number would be read as a score
+  [[1, 0, 2, 1], [5, 0, 2, 1], [0, 1, 8, 2], [1, 3, 6, 1], [2, 4, 4, 1], [3, 5, 2, 1]].forEach(([a, b, w, h]) => box(7 + a, H - 13 + b, w, h, col));
+  for (let i = 0; i < P.hearts; i++) box(19 + i * 5, H - 14, 4, 8, i < hn ? col : '#2A3140');
+  for (let i = 0; i < P.maxStars; i++) star(W / 2 - 14 + i * 20, H - 10, i < y.stars ? (Math.floor(t / 200) % 4 ? '#FFE94A' : '#FFFDF0') : '#2A3140', 1.5);
+  const pbw = 110, pbx = W - pbw - 7;
+  frameBox(pbx - 1, H - 16, pbw + 2, 11, '#4B5568'); box(pbx, H - 15, pbw, 9, '#20242B');
+  const mine = Math.round(pbw * Math.max(0, y.hp / P.hp)); box(pbx, H - 15, mine, 9, y.hp > 35 ? '#3FBF8F' : '#FF4D3D'); box(pbx, H - 15, mine, 2, 'rgba(255,255,255,.35)');
+  mono('YOU', pbx - 5, H - 7, 8, '#9AA3B2', 'right');
+  if (f.perk) mono(f.perk.name, W - 7, H - 25, 8, '#8BC542', 'right');
 }
 
 /* --- overlays ------------------------------------------------------------ */
-function drawIntro(f) {
-  cx.fillStyle = 'rgba(5,7,11,.82)'; cx.fillRect(0, 0, W, H);
-  const R = f.R;
-  cx.save(); cx.translate(0, -6);
-  drawHead(W / 2, 96, 2.6, R.look, 'idle', performance.now());
-  cx.restore();
-  mono(`FIGHT ${f.i + 1} OF ${ROSTER.length}`, W / 2, 146, 9, '#8B94A3');
-  text(R.nick, W / 2, 172, 22, R.corner);
-  text(R.name, W / 2, 194, 15, '#E8E337');
-  mono(R.title.toUpperCase(), W / 2, 210, 9, '#8B94A3');
-  wrap(R.line, W / 2, 234, 300, 11, 'rgba(139,148,163,.85)');
+function veil(col) { cx.fillStyle = col || 'rgba(7,6,15,.80)'; cx.fillRect(0, 0, W, H); }
+
+function drawIntro(f, t) {
+  const R = f.R, T = f.pt;
+  drawRing(t); veil('rgba(7,6,15,.72)');
+  // He walks in from the left; his name comes in from the right.
+  const inn = Math.max(0, 1 - T / 420), slide = Math.round(inn * inn * 150);
+  box(0, 40, W, 222, R.corner + '22'); box(0, 40, W, 2, R.corner); box(0, 260, W, 2, R.corner);
+  const beat = Math.floor(t / 330) % 2, pose = { l: [-25, -112 + beat * 2], r: [25, -118 + beat * 2], lr: 12, rr: 12, duck: beat * 2, s: 1 };
+  if (R.fight.glass) { pose.r = [38, -172 + beat * 3]; }
+  stamp(fighterSprite(R, pose, faceState('idle', { blink: blinkAt(R, t) }), ''), 88 - slide - FW / 2, 254 - FY);
+  const X = 284 + slide;
+  mono(`FIGHT ${f.i + 1} OF ${ROSTER.length}`, X, 66, 8, '#9AA3B2');
+  shout(R.nick, X, 92, R.nick.length > 15 ? 12 : 16, R.corner);
+  text(R.name, X, 116, 8, '#E8E337');
+  wrap(R.title.toUpperCase(), X, 132, 220, 8, '#9AA3B2');
+  wrap('"' + R.line + '"', X, 166, 220, 8, '#D5DAE3');
+  if (R.fight.sig) { mono('WATCH FOR', X, 218, 8, '#9AA3B2'); text(R.fight.sig.name, X, 234, 8, '#FFC400'); }
 }
 
-function wrap(str, x, y, maxw, size, fill) {
-  cx.font = `${size}px 'IBM Plex Mono', monospace`;
-  const words = str.split(' ');
-  let line = '', yy = y;
-  const lines = [];
-  for (const w2 of words) {
+function wrap(str, x, y, maxw, size, fill, align) {
+  cx.font = `${size}px ${BODY}`;
+  const lines = []; let line = '';
+  for (const w2 of str.split(' ')) {
     const test = line ? line + ' ' + w2 : w2;
-    if (cx.measureText(test).width > maxw && line) { lines.push(line); line = w2; }
-    else line = test;
+    if (cx.measureText(test).width > maxw && line) { lines.push(line); line = w2; } else line = test;
   }
   if (line) lines.push(line);
-  lines.forEach(l => { mono(l, x, yy, size, fill); yy += size + 4; });
+  lines.forEach((l, i) => mono(l, x, y + i * (size + 3), size, fill, align));
+  return lines.length;
 }
 
 function drawTitle(t) {
-  drawRing(t);
-  cx.fillStyle = 'rgba(5,7,11,.72)'; cx.fillRect(0, 0, W, H);
-  text('HARVEST', W / 2, 96, 30, '#8BC542');
-  text('PUNCH-OUT', W / 2, 128, 30, '#E8E337');
-  mono('SEVEN FIGHTS. START AT THE BOTTOM.', W / 2, 154, 10, '#8B94A3');
-  wrap('Learn the wind-up. Yellow you can block, red you have to dodge. Punch during the wind-up to counter and earn a star.',
-       W / 2, 186, 320, 10.5, 'rgba(139,148,163,.85)');
-  if (Math.floor(t / 500) % 2 === 0) mono('PRESS ENTER OR TAP TO BEGIN', W / 2, 250, 11, '#E8E337');
-  mono('THREE ROUNDS. NO DECISION — WIN IT INSIDE THE DISTANCE.', W / 2, 274, 8.5, 'rgba(139,148,163,.6)');
+  drawRing(t); veil('rgba(7,6,15,.55)');
+  shout('HARVEST', W / 2, 74, 24, '#8BC542');
+  shout('PUNCH OUT', W / 2 - 24, 106, 24, '#E8E337');
+  shout('2', W / 2 + 116, 108, 48, '#FF4D3D');
+  mono('EIGHT FIGHTS. START AT THE BOTTOM.', W / 2, 130, 8, '#D5DAE3');
+  // the whole card, shoulder to shoulder
+  ROSTER.forEach((R, i) => stamp(headSprite(R, 'idle', t, 0.36, 25, 37), 10 + i * 50, 144 + (Math.floor(t / 300 + i) & 1) * 2));
+  box(0, 220, W, 80, '#0B0910'); box(0, 220, W, 2, '#8BC542');
+  mono('YELLOW YOU CAN BLOCK.  RED YOU HAVE TO DODGE.', W / 2, 236, 8, '#D5DAE3');
+  mono('GOLD MEANS HIT HIM RIGHT THEN.', W / 2, 248, 8, '#FFC400');
+  if (Math.floor(t / 500) % 2 === 0) text('PRESS ENTER OR TAP', W / 2, 272, 8, '#E8E337');
+  mono('THREE ROUNDS. NO DECISION. YOU NEED THE KNOCKOUT.', W / 2, 290, 8, '#7C889C');
 }
 
 /* ---------------------------------------------------------------------------
-   The card — the roster screen.
-
-   Seven names in a list told you nothing about who you were about to fight.
-   This shows each one's face, what he does, and how you have done against him.
+   The card: the roster screen.
 
    Everything on the right is DERIVED from the fighter's own `fight` block
    rather than typed in beside it. A second, hand-written description of a
    fighter is a second thing to keep in step, and it would start lying the
-   first time a tell was retuned — the same reason nothing here joins on an
-   email address.
+   first time a tell was retuned.
 ------------------------------------------------------------------------- */
 
 /** Ratings out of five, read off the real numbers the fight uses. */
@@ -2173,7 +2486,7 @@ function tape(R) {
   return {
     speed: clamp((640 - quickest) / 70),
     power: clamp(hardest / 5.5),
-    chin: clamp((f.hp - 40) / 24),
+    chin: f.glass ? 0 : clamp((f.hp - 40) / 24),
     guard: clamp(f.guard * 11),
   };
 }
@@ -2181,22 +2494,23 @@ function tape(R) {
 /** What he does, in words, also derived from the moves themselves. */
 function traits(R) {
   const f = R.fight, k = f.moves.map(m => m.k), out = [];
-  if (f.combo >= 3) out.push('Throws in threes — the first is bait');
+  if (f.glass) out.push('One clean punch and he is asleep');
+  if (f.combo >= 3) out.push('Throws in threes. The first is bait');
   else if (f.combo === 2) out.push('Never throws once');
-  if (k.includes('low')) out.push('Body shots you cannot block — move');
-  if (k.includes('upper')) out.push('Uppercut: unblockable, and it ends rounds');
-  if (k.includes('feint')) out.push('Feints — moving early is punished');
-  if (f.guard >= 0.40) out.push('Guards constantly — go to the body');
+  if (k.includes('low')) out.push('Body shots you cannot block');
+  if (k.includes('upper')) out.push('Uppercut: unblockable');
+  if (k.includes('feint')) out.push('Feints. Moving early is punished');
+  if (f.guard >= 0.40) out.push('Guards constantly. Go to the body');
   if (f.rally) out.push('Gets FASTER below ' + Math.round(f.rally.at * 100) + '% health');
-  if (!out.length) out.push('One thing at a time, and he shows you first');
+  if (!out.length) out.push('One thing at a time');
   return out.slice(0, 4);
 }
 
 // Geometry shared by the drawing and the tapping, so the two cannot disagree
 // about where a portrait is.
 const CARD = {
-  row: { y: 240, h: 56, x: 7, w: 58 },
-  fight: { x: 132, y: 198, w: 282, h: 22 },
+  row: { y: 222, h: 76, x: 2, w: 52 },
+  fight: { x: 134, y: 184, w: 282, h: 20 },
 };
 
 function cardCellAt(mx, my) {
@@ -2207,165 +2521,136 @@ function cardCellAt(mx, my) {
 }
 
 function drawSelect(t) {
-  drawRing(t);
-  cx.fillStyle = 'rgba(5,7,11,.88)'; cx.fillRect(0, 0, W, H);
+  drawRing(t); veil('rgba(7,6,15,.90)');
+  const beaten = progress(), pick = G.pick, R = ROSTER[pick], locked = pick > beaten, T = tape(R), S = R.fight.sig;
 
-  const beaten = progress();
-  const pick = G.pick;
-  const R = ROSTER[pick];
-  const locked = pick > beaten;
-  const T = tape(R);
-
-  /* header */
-  mono('THE CARD', 8, 15, 10, '#8B94A3', 'left');
-  mono(`${Math.min(beaten, ROSTER.length)}/${ROSTER.length} BEATEN`, W - 8, 15, 9, '#E8E337', 'right');
-  cx.strokeStyle = 'rgba(139,148,163,.3)'; cx.lineWidth = 1;
-  cx.beginPath(); cx.moveTo(0, 21.5); cx.lineTo(W, 21.5); cx.stroke();
+  text('THE CARD', 6, 15, 8, '#D5DAE3', 'left');
+  text(`${Math.min(beaten, ROSTER.length)}/${ROSTER.length} BEATEN`, W - 6, 15, 8, '#E8E337', 'right');
+  box(0, 21, W, 1, '#2A3140');
 
   /* -- portrait ---------------------------------------------------------- */
-  cx.fillStyle = 'rgba(139,148,163,.06)'; cx.fillRect(4, 26, 124, 198);
-  cx.strokeStyle = locked ? 'rgba(139,148,163,.25)' : R.corner;
-  cx.lineWidth = 1.5; cx.strokeRect(4.5, 26.5, 123, 197);
-
-  // Demonstrate the tell: mostly idle, with his wind-up every few seconds.
-  // Standing still tells you nothing about the one thing you need to read.
+  box(4, 26, 126, 188, '#15131F');
+  for (let i = 0; i < 6; i++) box(5, 27 + i * 21, 124, 10, R.corner + (locked ? '0C' : '1C'));
+  // Mostly idle, with his wind-up every few seconds: standing still tells you
+  // nothing about the one thing you need to read.
   const cyc = ((t / 1000) + pick * 0.7) % 4.0;
-  const mood = (cyc > 3.0 && cyc < 3.7) ? 'wind' : 'idle';
-
-  cx.save();
-  if (locked) cx.globalAlpha = 0.34;
-  drawHead(66, 84, 1.9, R.look, mood, t);
+  cx.save(); if (locked) cx.globalAlpha = 0.4;
+  stamp(bustSprite(R, (cyc > 3.0 && cyc < 3.7) ? 'wind' : 'idle', t, 62, 56, 0.62), 5, 29);
   cx.restore();
-
-  mono(R.nick, 66, 162, 11, locked ? '#8B94A3' : R.corner);
-  mono(R.name, 66, 175, 9.5, '#E8E337');
-  // The title wraps: "Production and Warehouse Manager" is not a one-liner here.
-  const tw = R.title.toUpperCase().split(' ');
-  let ln = '', lines = [];
-  cx.font = "7.5px 'IBM Plex Mono', monospace";
-  tw.forEach(w2 => {
-    const test = ln ? ln + ' ' + w2 : w2;
-    if (cx.measureText(test).width > 112 && ln) { lines.push(ln); ln = w2; } else ln = test;
-  });
-  if (ln) lines.push(ln);
-  lines.slice(0, 2).forEach((l, i) => mono(l, 66, 186 + i * 9, 7.5, 'rgba(139,148,163,.7)'));
-
-  // Your record against him.
-  const rows = rowsFor(R.id), best = rows[0];
-  mono(pick < beaten ? 'BEATEN' : 'NOT BEATEN', 66, 208, 8.5, pick < beaten ? '#3FBF8F' : 'rgba(139,148,163,.55)');
-  mono(best ? `BEST ${fmt(best.time)} ${best.name}` : 'NO TIMES YET', 66, 218, 7.5, best ? '#E8E337' : 'rgba(139,148,163,.4)');
+  box(5, 141, 124, 72, '#0B0910'); frameBox(4, 26, 126, 188, locked ? '#2A3140' : R.corner);
+  text(R.nick, 67, 154, R.nick.length > 15 ? 6 : R.nick.length > 14 ? 7 : 8, locked ? '#7C889C' : R.corner);
+  mono(R.name.toUpperCase(), 67, 166, 8, '#E8E337');
+  wrap(R.title.toUpperCase(), 67, 177, 120, 8, '#7C889C');
+  const best = rowsFor(R.id)[0];
+  mono(pick < beaten ? 'BEATEN' : 'NOT BEATEN', 67, 199, 8, pick < beaten ? '#3FBF8F' : '#7C889C');
+  mono(R.fight.glass ? 'TOO QUICK TO TIME' : best ? `BEST ${fmt(best.time)} ${best.name}` : 'NO TIMES YET', 67, 209, 8, best ? '#E8E337' : '#5A6474');
 
   /* -- tale of the tape --------------------------------------------------- */
-  cx.fillStyle = 'rgba(139,148,163,.06)'; cx.fillRect(132, 26, 284, 198);
-  cx.strokeStyle = 'rgba(139,148,163,.22)'; cx.lineWidth = 1;
-  cx.strokeRect(132.5, 26.5, 283, 197);
-  mono('TALE OF THE TAPE', 140, 44, 9, '#8B94A3', 'left');
-  const meter = (label, val, y) => {
-    mono(label, 140, y, 8.5, 'rgba(139,148,163,.8)', 'left');
-    for (let i = 0; i < 5; i++) {
-      const on = i < val;
-      cx.fillStyle = on ? (val >= 4 ? '#FF4D3D' : (val >= 3 ? '#E8E337' : '#3FBF8F'))
-                        : 'rgba(139,148,163,.18)';
-      cx.fillRect(232 + i * 16, y - 7, 13, 8);
-    }
-  };
-  meter('SPEED', T.speed, 58);
-  meter('POWER', T.power, 72);
-  meter('CHIN', T.chin, 86);
-  meter('GUARD', T.guard, 100);
-
-  mono('WHAT HE DOES', 140, 120, 9, '#8B94A3', 'left');
-  traits(R).forEach((s2, i) => mono('· ' + s2, 140, 133 + i * 11, 8, '#3FBF8F', 'left'));
-
-  // His line, wrapped into the space that is left.
-  cx.font = "8px 'IBM Plex Mono', monospace";
-  const words = R.line.split(' ');
-  let l2 = '', ls = [];
-  words.forEach(w2 => {
-    const test = l2 ? l2 + ' ' + w2 : w2;
-    if (cx.measureText(test).width > 262 && l2) { ls.push(l2); l2 = w2; } else l2 = test;
+  box(134, 26, 282, 154, '#15131F'); frameBox(134, 26, 282, 154, '#2A3140');
+  text('TALE OF THE TAPE', 142, 42, 8, '#D5DAE3', 'left');
+  [['SPEED', T.speed], ['POWER', T.power], ['CHIN', T.chin], ['GUARD', T.guard]].forEach(([label, val], i) => {
+    const y = 56 + i * 11; mono(label, 142, y, 8, '#9AA3B2', 'left');
+    for (let q = 0; q < 5; q++) { box(196 + q * 18, y - 7, 15, 8, '#2A3140'); if (q < val) { box(196 + q * 18, y - 7, 15, 8, val >= 4 ? '#FF4D3D' : val >= 3 ? '#E8E337' : '#3FBF8F'); box(196 + q * 18, y - 7, 15, 2, 'rgba(255,255,255,.35)'); } }
+    if (label === 'CHIN' && !val) mono('GLASS', 292, y, 8, '#4FD1E0', 'left');
   });
-  if (l2) ls.push(l2);
-  ls.slice(0, 2).forEach((l, i) => mono('"' + l + (i === ls.length - 1 ? '"' : ''), 140, 174 + i * 10, 8, 'rgba(139,148,163,.75)', 'left'));
+  traits(R).forEach((s2, i) => { box(142, 97 + i * 11, 3, 3, '#3FBF8F'); mono(s2, 150, 103 + i * 11, 8, '#8BE8BE', 'left'); });
+  if (S) { text(S.name, 142, 153, 8, '#FFC400', 'left'); wrap(S.tip, 142, 164, 266, 8, '#D5DAE3', 'left'); }
+  else wrap('"' + R.line + '"', 142, 154, 266, 8, '#D5DAE3', 'left');
 
   /* -- fight bar ---------------------------------------------------------- */
-  const F2 = CARD.fight;
+  const F2 = CARD.fight, on2 = Math.floor(t / 500) % 2 === 0;
   if (locked) {
-    cx.fillStyle = 'rgba(139,148,163,.08)'; cx.fillRect(F2.x, F2.y, F2.w, F2.h);
-    mono(`LOCKED — BEAT ${ROSTER[beaten] ? ROSTER[beaten].nick : ''} FIRST`,
-         F2.x + F2.w / 2, F2.y + 15, 8.5, 'rgba(139,148,163,.7)');
+    box(F2.x, F2.y, F2.w, F2.h, '#15131F');
+    mono(`LOCKED. BEAT ${ROSTER[beaten] ? ROSTER[beaten].nick : ''} FIRST`, F2.x + F2.w / 2, F2.y + 14, 8, '#7C889C');
   } else {
-    cx.fillStyle = Math.floor(t / 500) % 2 === 0 ? 'rgba(232,227,55,.20)' : 'rgba(232,227,55,.10)';
-    cx.fillRect(F2.x, F2.y, F2.w, F2.h);
-    cx.strokeStyle = '#E8E337'; cx.lineWidth = 1; cx.strokeRect(F2.x + .5, F2.y + .5, F2.w - 1, F2.h - 1);
-    mono(`FIGHT ${R.nick}  —  ENTER OR TAP`, F2.x + F2.w / 2, F2.y + 15, 8.5, '#E8E337');
+    box(F2.x, F2.y, F2.w, F2.h, on2 ? '#E8E337' : '#C9C42A');
+    text('FIGHT!  ENTER OR TAP', F2.x + F2.w / 2, F2.y + 14, 8, '#14110A');
   }
+  mono(pick === 0 ? 'FROM THE TOP: THIS RUN COUNTS FOR THE CIRCUIT' : G.run && G.run.at === pick ? `CIRCUIT RUN: ${fmt(G.run.total)} SO FAR` : '← → TO LOOK THROUGH THE CARD, OR TAP A FACE',
+    275, 215, 8, '#7C889C');
 
-  /* -- the row of seven --------------------------------------------------- */
+  /* -- the row of eight --------------------------------------------------- */
   const r = CARD.row;
   ROSTER.forEach((f3, i) => {
-    const cxp = r.x + i * r.w + r.w / 2;
-    const on = i === pick, done = i < beaten, lk = i > beaten;
-    if (on) {
-      cx.fillStyle = 'rgba(232,227,55,.14)'; cx.fillRect(r.x + i * r.w, r.y, r.w, r.h);
-      cx.strokeStyle = '#E8E337'; cx.lineWidth = 1;
-      cx.strokeRect(r.x + i * r.w + .5, r.y + .5, r.w - 1, r.h - 1);
-    }
-    cx.save();
-    cx.globalAlpha = lk ? 0.30 : (on ? 1 : 0.72);
-    // Clip so a long beard cannot spill out of its cell into the next man's.
-    cx.beginPath(); cx.rect(r.x + i * r.w, r.y, r.w, r.h - 12); cx.clip();
-    drawHead(cxp, r.y + 22, 0.90, f3.look, 'idle', t + i * 900);
+    const x = r.x + i * r.w, on = i === pick, done = i < beaten, lk = i > beaten;
+    box(x + 1, r.y, r.w - 2, r.h, on ? '#3A3820' : '#15131F');
+    cx.save(); cx.globalAlpha = lk ? 0.32 : (on ? 1 : 0.8);
+    // Clipped, so a long beard cannot spill out of its cell into the next man's.
+    cx.beginPath(); cx.rect(x + 1, r.y, r.w - 2, r.h - 11); cx.clip();
+    stamp(headSprite(f3, 'idle', t + i * 900, 0.36, 25, 37), x + 1, r.y + 2);
     cx.restore();
-    mono(f3.name.split(' ').pop().toUpperCase(), cxp, r.y + r.h - 3, 6.2,
-         done ? '#3FBF8F' : (on ? '#E8E337' : 'rgba(139,148,163,.6)'));
-    mono(String(i + 1), r.x + i * r.w + 6, r.y + 10, 7, 'rgba(139,148,163,.5)', 'left');
-    if (done) circle(r.x + i * r.w + r.w - 7, r.y + 7, 3, '#3FBF8F');
+    box(x + 1, r.y + r.h - 11, r.w - 2, 11, '#0B0910');
+    const last = f3.name.split(' ').pop().toUpperCase();
+    mono(last, x + r.w / 2, r.y + r.h - 3, last.length > 8 ? 7 : 8, done ? '#3FBF8F' : on ? '#E8E337' : '#7C889C');
+    frameBox(x + 1, r.y, r.w - 2, r.h, on ? '#E8E337' : '#2A3140');
+    if (done) { box(x + r.w - 9, r.y + 3, 5, 5, '#0B0910'); box(x + r.w - 8, r.y + 4, 3, 3, '#3FBF8F'); }
   });
-
-  mono(pick === 0 ? '◀ ▶ TO LOOK · FROM THE TOP, SO THIS RUN COUNTS FOR THE CIRCUIT'
-                  : '◀ ▶ TO LOOK THROUGH THE CARD · TAP A FACE BELOW',
-       W / 2, 234, 7, 'rgba(139,148,163,.55)');
 }
 
 function drawResult(f, t) {
-  const win = f.result === 'win';
-  cx.fillStyle = win ? 'rgba(10,26,14,.86)' : 'rgba(26,8,8,.86)'; cx.fillRect(0, 0, W, H);
-  text(win ? 'WINNER' : 'YOU LOSE', W / 2, 84, 30, win ? '#3FBF8F' : '#FF4D3D');
-  mono(f.why.toUpperCase(), W / 2, 106, 10, '#E8E337');
-  drawHead(W / 2, 156, 2.0, f.R.look, win ? 'down' : 'idle', t, { dmg: win ? 0.9 : 0.15 });
-  mono(f.R.name.toUpperCase(), W / 2, 194, 10, '#8B94A3');
-  text(fmt(f.clock / 1000), W / 2, 220, 20, '#E8E337');
-  mono(win ? 'TIME ON THE BOARD' : 'TIME SPENT', W / 2, 234, 8, 'rgba(139,148,163,.7)');
-  if (G.pending) {
-    if (Math.floor(t / 400) % 2 === 0) mono('TOP TEN — SIGN IT BELOW', W / 2, 262, 10, '#E8E337');
-  } else if (Math.floor(t / 500) % 2 === 0) {
-    mono(win && f.i < ROSTER.length - 1 ? 'ENTER — NEXT FIGHT' : 'ENTER — CONTINUE', W / 2, 262, 10, '#E8E337');
-  }
+  const win = f.result === 'win', R = f.R;
+  veil(win ? 'rgba(8,20,14,.80)' : 'rgba(26,8,12,.80)');
+  if (win) confetti(t);
+  shout(win ? 'WINNER' : 'YOU LOSE', W / 2, 64, 24, win ? '#8BC542' : '#FF4D3D');
+  mono(f.why.toUpperCase(), W / 2, 80, 8, '#E8E337');
+  if (win) stamp(fighterSprite(R, { l: [-56, -150], r: [58, -146], lr: 12, rr: 12, rot: -1.57, sy: 0.68, x: 96, y: -30, duck: 0 }, faceState('down', { dmg: R.fight.glass ? 0 : 2 }), ''), OX - FW / 2, 170 - FY);
+  else stamp(bustSprite(R, 'idle', t, 62, 50, 0.62), OX - 62, 86);
+  mono(R.name.toUpperCase(), W / 2, 198, 8, '#D5DAE3');
+  text(fmt(f.clock / 1000), W / 2, 220, 16, '#E8E337');
+  mono(R.fight.glass && win ? 'NOT EVEN WARM' : win ? 'TIME ON THE BOARD' : 'TIME SPENT', W / 2, 233, 8, '#9AA3B2');
+  if (f.best > 2) mono(`LONGEST COMBO ${f.best}   PERFECT DODGES ${f.perfects}`, W / 2, 246, 8, '#9AA3B2');
+  if (G.pending) { if (Math.floor(t / 400) % 2 === 0) text('TOP TEN. SIGN IT BELOW', W / 2, 270, 8, '#E8E337'); }
+  else if (Math.floor(t / 500) % 2 === 0) text(win && f.i < ROSTER.length - 1 ? 'ENTER: NEXT FIGHT' : 'ENTER: CONTINUE', W / 2, 270, 8, '#E8E337');
 }
 
 function drawDone(t) {
-  drawRing(t);
-  cx.fillStyle = 'rgba(5,7,11,.84)'; cx.fillRect(0, 0, W, H);
-  text('CHAMPION', W / 2, 100, 30, '#D4AF37');
-  wrap('All seven. Production managers, the warehouse, and the whole C-suite.',
-       W / 2, 132, 320, 11, '#8B94A3');
-  mono('THE BOARD IS BELOW. SOMEBODY WILL BEAT IT.', W / 2, 174, 9.5, 'rgba(139,148,163,.7)');
-  if (Math.floor(t / 500) % 2 === 0) mono('ENTER — BACK TO THE CARD', W / 2, 210, 10, '#E8E337');
+  drawRing(t); veil('rgba(7,6,15,.60)'); confetti(t);
+  shout('CHAMPION', W / 2, 74, 24, '#D4AF37');
+  wrap('ALL EIGHT. THE TECHNICIAN, THE PRODUCTION MANAGERS, THE WAREHOUSE AND THE WHOLE C-SUITE.', W / 2, 120, 340, 8, '#D5DAE3');
+  ROSTER.forEach((R, i) => stamp(headSprite(R, 'stun', 0, 0.36, 25, 37), 10 + i * 50, 144 + (Math.floor(t / 300 + i) & 1) * 2));
+  box(0, 220, W, 80, '#0B0910'); box(0, 220, W, 2, '#D4AF37');
+  mono('THE BOARD IS BELOW. SOMEBODY WILL BEAT IT.', W / 2, 242, 8, '#9AA3B2');
+  if (Math.floor(t / 500) % 2 === 0) text('ENTER: BACK TO THE CARD', W / 2, 268, 8, '#E8E337');
 }
 
 function drawCount(f, forYou) {
   const n = Math.min(10, Math.floor(f.count) + 1);
-  cx.fillStyle = 'rgba(5,7,11,.45)'; cx.fillRect(0, 96, W, H - 96);
-  text(String(n), W / 2, 190, 64, 'rgba(232,227,55,.85)');
-  if (forYou) {
-    mono('MASH BODY / FACE TO GET UP', W / 2, 214, 10, '#E8E337');
-    cx.fillStyle = '#20242B'; cx.fillRect(W / 2 - 70, 224, 140, 10);
-    cx.fillStyle = '#3FBF8F'; cx.fillRect(W / 2 - 70, 224, 140 * Math.min(1, f.mash), 10);
-  } else {
-    mono('STAY DOWN', W / 2, 214, 10, 'rgba(139,148,163,.8)');
+  if (!forYou && f.R.fight.glass) {
+    if (f.pt > 380) { shout('ONE PUNCH!', W / 2, 96, 24, '#FFC400'); mono('NO NEED TO COUNT', W / 2, 112, 8, '#F4F1EA'); }
+    return;
   }
+  if (forYou) { cx.fillStyle = 'rgba(7,6,15,.82)'; cx.fillRect(W / 2 - 84, 112, 168, 122); }
+  shout(String(n), W / 2, forYou ? 172 : 124, 48, '#E8E337');
+  if (forYou) {
+    text('MASH BODY / FACE', W / 2, 192, 8, '#F4F1EA'); mono('TO GET UP', W / 2, 204, 8, '#F4F1EA');
+    frameBox(W / 2 - 71, 212, 142, 12, '#4B5568'); box(W / 2 - 70, 213, 140, 10, '#20242B');
+    box(W / 2 - 70, 213, Math.round(140 * Math.min(1, f.mash)), 10, '#3FBF8F');
+  } else mono('STAY DOWN', W / 2, 142, 8, '#F4F1EA');
 }
+
+/** Between rounds: three things on the catering table, and you get one. */
+const cornerAt = (mx, my) => (my >= 118 && my <= 214 && mx >= 24 && mx <= 396) ? Math.min(2, Math.floor((mx - 24) / 124)) : -1;
+function drawCorner(f, t) {
+  veil('rgba(7,6,15,.78)');
+  shout('END OF ROUND ' + f.round, W / 2, 66, 16, '#E8E337');
+  mono('GRAB ONE THING FROM CATERING', W / 2, 90, 8, '#D5DAE3');
+  PERKS.forEach((p, i) => {
+    const x = 28 + i * 124, on = f.perk === p;
+    box(x, 118, 116, 96, on ? '#2E3A1C' : '#15131F'); frameBox(x, 118, 116, 96, on ? '#8BC542' : '#4B5568');
+    stamp(perkSprite(i), x + 42, 126);
+    text(p.name, x + 58, 176, 8, on ? '#8BC542' : '#E8E337'); wrap(p.what, x + 58, 189, 108, 8, '#D5DAE3');
+    mono(['←', '↓', '→'][i], x + 10, 130, 8, '#9AA3B2');
+  });
+  box(28, 226, 364, 4, '#20242B'); box(28, 226, Math.round(364 * Math.max(0, 1 - f.pt / REST_MS)), 4, '#8BC542');
+  mono('PICK NOTHING AND YOU JUST GET YOUR BREATH BACK', W / 2, 246, 8, '#7C889C');
+}
+const PERK_ART = [
+  ['................', '....s..s........', '.....s..s.......', '....s..s........', '..wwwwwwwwww....', '..wkkkkkkkkw....', '..wwwwwwwwwwww..', '..gggggggggg.w..', '..gggwgggggg.w..', '..ggwwwggggg.w..', '..gggwggggggww..', '..wwwwwwwwww....', '..wwwwwwwwww....', '...wwwwwwww.....', '................', '................'],
+  ['................', '.....dddddd.....', '...ddllllldd....', '..ddlddddddldd..', '..dlddkkkkddld..', '.ddldkwwwwkdldd.', '.dlddkwwwwkddld.', '.dlddkwwwwkddld.', '.ddldkwwwwkdldd.', '..dlddkkkkddld..', '..ddlddddddldd..', '...ddllllldddddd', '.....ddddddddddd', '..............dd', '................', '................'],
+  ['................', '.oooooooooooooo.', '.obbbbbbbbbbbbo.', '..oyyyyyyyyyyo..', '..oyrryyyyrryo..', '..oyrryyyyrryo..', '...oyyyryyyyo...', '...oyyrrryyyo...', '....oyyryyyo....', '....oyyyyyyo....', '.....oyrryo.....', '.....oyrryo.....', '......oyyo......', '......oyyo......', '.......oo.......', '................'],
+];
+const PERK_COL = { w: '#F4F1EA', k: '#3A2418', g: '#8BC542', s: '#9AA3B2', d: '#3B404C', l: '#69707F', o: '#8A4B22', b: '#D08A45', y: '#F7C948', r: '#C8372B' };
+const perkSprite = (n) => sprite('P' + n, 16, 16, (out) => PERK_ART[n].forEach((row, y) => row.split('').forEach((c, x) => { if (PERK_COL[c]) out[y * 16 + x] = rgb(PERK_COL[c]); })));
 
 /* ============================ loop ======================================= */
 let last = performance.now();
@@ -2375,55 +2660,54 @@ function frame(now) {
   if (dt > 60) dt = 60;            // a backgrounded tab must not resolve a round
 
   if (!G.paused) {
+    // Two bits of theatre with time: a big one lands and everything stops dead
+    // for a few frames, and a perfect dodge plays out in slow motion.
+    let ft = dt;
+    if (G.stop > 0) { G.stop -= dt; ft = 0; } else if (G.slow > 0) { G.slow -= dt; ft = dt * 0.35; }
     if (G.screen === 'fight') {
-      updateFight(dt);
+      if (ft > 0) updateFight(ft);
       const f = G.fight;
       if (f && f.phase === 'over' && f.pt > 900 && G.screen === 'fight') onFightOver();
-    }
+    } else if (G.screen === 'result' && G.fight) G.fight.over += dt;
+    if (G.fight && G.fight.spark && (G.fight.spark.t += dt) > 130) G.fight.spark = null;
     if (G.msgT > 0) G.msgT -= dt;
     if (G.shake > 0) G.shake = Math.max(0, G.shake - dt / 45);
     if (G.flash > 0) G.flash = Math.max(0, G.flash - dt / 260);
   }
 
   cx.save();
-  if (G.shake > 0) cx.translate((Math.random() - .5) * G.shake, (Math.random() - .5) * G.shake);
+  if (G.shake > 0) cx.translate(snap((Math.random() - .5) * G.shake), snap((Math.random() - .5) * G.shake));
 
   if (G.screen === 'title') drawTitle(now);
   else if (G.screen === 'select') drawSelect(now);
   else if (G.screen === 'done') drawDone(now);
   else if (G.screen === 'fight' || G.screen === 'result') {
     const f = G.fight;
-    drawRing(now);
-    if (f) {
-      if (f.phase !== 'intro') { drawOpponent(f, now); drawPlayer(f, now); drawHUD(f); }
-      if (f.phase === 'intro') drawIntro(f);
-      else if (f.phase === 'ready') {
-        text(`ROUND ${f.round}`, W / 2, 160, 26, '#E8E337');
-        mono('BOX', W / 2, 182, 12, '#8B94A3');
-      } else if (f.phase === 'rest') {
-        cx.fillStyle = 'rgba(5,7,11,.7)'; cx.fillRect(0, 96, W, H - 96);
-        text('END OF ROUND ' + f.round, W / 2, 170, 18, '#E8E337');
-        mono('CORNER — STAMINA BACK', W / 2, 192, 9.5, '#8B94A3');
-      } else if (f.phase === 'downOpp') drawCount(f, false);
+    if (f && f.phase === 'intro') drawIntro(f, now);
+    else if (f && G.screen === 'result') { drawRing(now); drawResult(f, now); }
+    else if (f) {
+      drawRing(now, f.dark);
+      drawOpponent(f, now);
+      if (f.spark) burst(f.spark.x, f.spark.y, f.spark.r * (f.spark.t < 50 ? 1 : 0.7), f.spark.hot);
+      drawPlayer(f, now); drawHUD(f, now);
+      if (f.phase === 'ready') {
+        shout(`ROUND ${f.round}`, W / 2, 132, 24, '#E8E337');
+        if (f.pt > 750) shout('BOX!', W / 2, 162, 16, '#F4F1EA');
+      } else if (f.phase === 'rest') drawCorner(f, now);
+      else if (f.phase === 'downOpp') drawCount(f, false);
       else if (f.phase === 'downYou') drawCount(f, true);
-
-      if (G.msgT > 0 && f.phase === 'fight') {
-        cx.globalAlpha = Math.min(1, G.msgT / 300);
-        text(G.msg, W / 2, 130, 18, '#E8E337');
-        cx.globalAlpha = 1;
-      }
+      if (G.msgT > 0 && f.phase === 'fight') shout(G.msg, W / 2, 50, 16, /★|PERFECT|OPEN|DOWN!|STOPPED|RAILS/.test(G.msg) ? '#FFC400' : f.opp.state === 'call' ? '#FF4D3D' : '#E8E337');
     }
-    if (G.screen === 'result' && f) drawResult(f, now);
   }
 
   if (G.flash > 0) { cx.globalAlpha = G.flash * 0.5; cx.fillStyle = '#FFF'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
   cx.restore();
 
   if (G.paused) {
-    cx.fillStyle = 'rgba(5,7,11,.75)'; cx.fillRect(0, 0, W, H);
-    text('PAUSED', W / 2, 150, 24, '#E8E337');
-    mono('CLICK, TAP OR PRESS ANY KEY TO CARRY ON', W / 2, 172, 9.5, '#8B94A3');
-    mono('(it pauses itself when you switch away)', W / 2, 188, 8, 'rgba(139,148,163,.6)');
+    veil();
+    shout('PAUSED', W / 2, 146, 24, '#E8E337');
+    mono('CLICK, TAP OR PRESS ANY KEY TO CARRY ON', W / 2, 170, 8, '#9AA3B2');
+    mono('(IT PAUSES ITSELF WHEN YOU SWITCH AWAY)', W / 2, 184, 8, '#7C889C');
   }
 
   requestAnimationFrame(frame);
@@ -2474,32 +2758,25 @@ soundBtn.addEventListener('click', () => { Snd.resume(); syncSound(Snd.toggleMus
 })();
 
 /* ---------------------------------------------------------------------------
-   ?faces — a contact sheet of all seven against every expression and a damaged
-   pass. Tuning a face by playing seven fights to reach it is how faces end up
-   untuned; this is the only way to see them together. Not linked from anywhere.
+   ?faces — a contact sheet of all eight against every expression and a damaged
+   pass, at the size the ring draws them. Tuning a face by playing eight fights
+   to reach it is how faces end up untuned. Not linked from anywhere.
 ------------------------------------------------------------------------- */
 if (new URLSearchParams(location.search).has('faces')) {
-  const MOODS = ['idle', 'guard', 'wind', 'hit', 'stun', 'down'];
-  // ?faces&s=1.6 renders at the size the ring actually draws a head, which is
-  // the only scale that matters — detail that only reads at 3x is decoration.
-  const SC = Number(new URLSearchParams(location.search).get('s')) || 3.1;
-  const CW = Math.round(48 * SC), CH = Math.round(57 * SC);
-  cv.width = 90 + MOODS.length * CW + CW;      // one extra column for damage
-  cv.height = 42 + ROSTER.length * CH;
-  cv.style.imageRendering = 'auto';
-  (function sheet(now) {
-    cx.fillStyle = '#0A0C10'; cx.fillRect(0, 0, cv.width, cv.height);
-    MOODS.forEach((m, i) => mono(m.toUpperCase(), 90 + i * CW + CW / 2, 26, 12, '#E8E337'));
-    mono('DAMAGED', 90 + MOODS.length * CW + CW / 2, 26, 12, '#FF4D3D');
+  const MOODS = ['idle', 'guard', 'wind', 'hit', 'stun', 'down', 'damaged'], CW = 90, CH = 122;
+  cv.width = (100 + MOODS.length * CW) * DPR; cv.height = (24 + ROSTER.length * CH) * DPR;
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.imageSmoothingEnabled = false;
+  document.fonts.ready.then(() => {
+    box(0, 0, cv.width, cv.height, '#2B4775');
+    MOODS.forEach((m, i) => mono(m.toUpperCase(), 100 + (i + 0.5) * CW, 16, 8, '#E8E337'));
     ROSTER.forEach((R, r) => {
-      const yy = 42 + r * CH + CH * 0.52;
-      mono(R.name, 8, yy - 6, 11, '#8B94A3', 'left');
-      mono(R.nick, 8, yy + 8, 9, 'rgba(139,148,163,.6)', 'left');
-      MOODS.forEach((m, i) => drawHead(90 + i * CW + CW / 2, yy, SC, R.look, m, now));
-      drawHead(90 + MOODS.length * CW + CW / 2, yy, SC, R.look, 'idle', now, { dmg: 0.85 });
+      mono(R.name, 6, 70 + r * CH, 8, '#F4F1EA', 'left'); mono(R.nick, 6, 82 + r * CH, 8, '#C3D2EA', 'left');
+      MOODS.forEach((m, i) => {
+        const Q = new Px(44, 60), st = faceState(m === 'damaged' ? 'idle' : m, m === 'damaged' ? { dmg: 2, sweat: 1 } : {});
+        stamp(sprite('sheet' + R.id + m, 44, 60, (out) => { Q.at(22, 20, HS / PX); headArt(Q, R.look, st); Q.rgba(palFor(R, ''), out); }), 100 + i * CW, 24 + r * CH);
+      });
     });
-    requestAnimationFrame(sheet);
-  })(performance.now());
+  });
 } else {
   setProgress(progress());
   loadBoard();

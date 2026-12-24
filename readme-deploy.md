@@ -1,7 +1,7 @@
-# Harvest Punch-Out — deploy
+# Harvest Punch Out 2 — deploy
 
-A Punch-Out-shaped fighter. Seven opponents in org-chart order — three
-production managers, the warehouse, then CTO, COO, CEO. You cannot out-mash
+A Punch-Out-shaped fighter. Eight opponents in org-chart order — the lead
+technician, three production managers, the warehouse, then CTO, COO, CEO. You cannot out-mash
 anybody; you learn the wind-up and punish it.
 
 Repo: **`tpm08150/harvestpunchout`** (https://github.com/tpm08150/harvestpunchout).
@@ -49,33 +49,37 @@ In-game the board header tells you which backend you got:
 | `BEST TIMES — LIVE` | The real shared board. What you want. |
 | `BEST TIMES — THIS BROWSER ONLY` | No function reachable; times are local to that browser. |
 
-## The seven
+## The eight
 
 Order is the ladder, and it is `ROSTER` in `index.html` — reordering that array
 reorders the card, and nothing else knows the sequence.
 
-| # | Nickname | Who | What they do |
-| --- | --- | --- | --- |
-| 1 | Call Time | James Wooten | Telegraphs for 0.7s. One thing at a time. The tutorial. |
-| 2 | Double Booked | Pete McKiernan | Throws in twos. Dodge the first and the second is already coming. |
-| 3 | The Long Haul | Casey Faircloth | Body shots you cannot block. First fighter who punishes a lazy guard. |
-| 4 | The Warehouse | Weston Smith | Slow, and it does not matter — the uppercut is 22 and unblockable. |
-| 5 | The Firewall | Tyler Nissen | Guards 45% of the time and feints. Go to the body. |
-| 6 | The Freight Train | Tyler Morton | Threes, and he gets *faster* below 40% health, not slower. |
-| 7 | The Headliner | Josh Koan | Everything above, quicker, plus an uppercut. |
+| # | Nickname | Who | What they do | Signature |
+| --- | --- | --- | --- | --- |
+| 1 | Line Check | Adam Robertson | One clean punch and he is asleep. | none, he never gets that far |
+| 2 | Call Time | James Wooten | Telegraphs for 0.7s. One thing at a time. The tutorial. | **Last Call**: three jabs, each sooner than the last |
+| 3 | Double Booked | Pete McKiernan | Throws in twos. | **Back to Back**: left hook, right hook, no gap |
+| 4 | The Long Haul | Casey Faircloth | Body shots you cannot block. | **Road Case**: three body shots in a row |
+| 5 | The Warehouse | Weston Smith | Slow, and it does not matter: the uppercut is 22 and unblockable. | **Forklift**: a squat. Hit the gold flash for two stars |
+| 6 | The Firewall | Tyler Nissen | Guards 45% of the time and feints. | **Firewall**: heals behind a wall until four body shots break it |
+| 7 | The Freight Train | Tyler Morton | Threes, and he gets *faster* below 40% health. | **Full Steam**: runs at you. A body shot on the gold flash drops him |
+| 8 | The Headliner | Josh Koan | Everything above, quicker, plus an uppercut. | **Lights Out**: five punches in the dark |
 
-Each one is a `look` (the caricature) and a `fight` (the behaviour), kept apart
-on purpose: changing somebody's hair should never change how hard they hit.
+Each one is an entry in `LOOKS` (the caricature) and a `fight` in `ROSTER` (the
+behaviour), kept apart on purpose: changing somebody's hair should never change
+how hard they hit.
 
 **They are drawn, not photographed.** A photo of a colleague being punched is a
-different thing entirely, and the drawn version is both kinder and about 60KB
-lighter. Everything that makes a person recognisable is a flag on `look` — the
-undercut, the glasses, the beard length, the earrings — so a new fighter is one
-array entry and no new drawing code.
+different thing entirely, and the drawn version is kinder. Photos were used only
+to get the proportions right, and none is in this repo.
+
+**Adam has no board.** He goes down in under a second, so a time against him
+would only measure how fast somebody found the key. He still counts toward the
+circuit, and `fight.glass` is the flag that does all of it.
 
 ## The card
 
-The roster screen. Seven names in a list told you nothing about who you were
+The roster screen. Eight names in a list told you nothing about who you were
 about to fight, so it now shows each one's face, what he does, and how you have
 done against him.
 
@@ -84,8 +88,8 @@ done against him.
   the one thing you actually have to read. Under it, nickname, name, title, and
   whether you have beaten him plus the board's best time against him.
 - **Right**: a tale of the tape — SPEED, POWER, CHIN, GUARD out of five — then
-  what he does in words, then his line.
-- **Bottom**: all seven, numbered, with a green dot on the ones you have beaten.
+  what he does in words, then his signature move and how to beat it.
+- **Bottom**: all eight, with a green dot on the ones you have beaten.
   `◀ ▶` walks the card, or tap a face.
 
 ⚠️ **Everything on the right is derived from the fighter's own `fight` block**,
@@ -96,68 +100,50 @@ description of a fighter is a second thing to keep in step, and it would start
 lying the first time a tell was retuned. Add a move and the card describes it
 with no other edit.
 
-**You can look at all seven, including the ones you have not unlocked** — the
+**You can look at all eight, including the ones you have not unlocked** — the
 challenge here is execution, not information, and hiding the CEO's tape makes
 the screen worse. A locked fighter shows everything and simply cannot be
 selected: the bar says which fighter to beat first, and Enter, tap and the
 punch buttons all refuse.
 
-## The faces
+## The drawing
 
-Every face is drawn from one routine driven entirely by a `look` object. Seven
-near-identical draw functions would drift the moment one of them got a fix, so
-there is one, and everything that makes a person recognisable is a parameter:
-face width, jaw, chin, cheek, double chin, hair style and volume, receding
-temples, beard type/length/flare, glasses shape/size/frame, ear studs or hoops,
-a nostril ring. Casey is not "the one with glasses" — he is a 1.10-wide thin
-metal rectangle and a 19-long beard.
+Everything pixelled goes through `Px`, an indexed buffer: a pixel holds a
+*material* (skin, hair, glove…) and one of five *shades*, never a colour. The
+palette is applied last. So a white hit flash, Morton's rally and Koan's blackout
+are palette swaps, and nothing can produce a soft edge.
 
-`look` (the likeness) and `fight` (the behaviour) stay separate on purpose:
-changing somebody's hair must never change how hard they hit.
+- `LOOKS` is who somebody is: skull outline, hair, beard, glasses, jewellery,
+  shirt, build. `headArt` and `fighterArt` are the one routine that draws all of
+  them, so a fix lands on everybody.
+- `poseFor` turns a fight state into hand positions, a lean and an expression.
+  The **shape** has to be readable before the colour is: a hook pulls out wide, a
+  body shot sinks, an uppercut sinks and drops one hand.
+- Each distinct pose is painted once, cached by its own description (`sprite`),
+  and stamped from then on.
 
-**Expressions** run off `mood`, and the wind-up is deliberately the loudest:
-brows drop and pull in, the jaw opens into a shout, the nose wrinkles. Getting
-hit screws the eyes shut, stun draws spirals, and a fighter on the canvas gets
-flat crosses — alert eyes on a man lying down read as a man having a lie-down.
-They blink on their own clocks so seven of them on one screen never blink in
-unison, and they breathe faster the more damage they have taken.
+⚠️ **One sprite pixel is two canvas pixels (`PX`), everywhere, snapped to the
+grid.** The first draft was at full resolution and Tyler's note was that it was
+too detailed. Mixing pixel sizes, or letting a sprite land between two pixels, is
+what makes pixel art look wrong. The canvas itself is 840×600 with the layout
+done in 420×300, which only the lettering benefits from.
 
-**Damage shows on the face**, which is how Punch-Out told you a fight was going
-and it is far more readable than watching a bar: swelling under the eyes first,
-then colour in the cheeks, then a cut over the brow that runs, plus sweat. It is
-cumulative across the fight rather than a read of the current health bar —
-health resets on every knockdown, and a man who has been down twice should not
-look fresh again.
+⚠️ **Eyes, noses and mouths are placed a pixel at a time**, not drawn as shapes.
+A head is about twenty pixels wide in the ring and a smooth shape three pixels
+wide is a smudge.
 
-### The hairline
+**Damage shows on the face**, which is how Punch-Out told you a fight was going: a
+shiner, then a plaster, then sweat. No blood. It is cumulative across the fight
+rather than a read of the health bar, because health resets on every knockdown.
 
-⚠️ **The hair is drawn as a cap over the whole skull, so something has to put a
-forehead back.** Without it the hairline lands at about y=-2.6 — *below* the
-eyebrows at -6 — and every one of the seven comes out with no forehead at all.
-`forehead()` paints skin back from the hairline down, narrower than the head so
-hair still shows at the temples, and it is called after each style's mass but
-before its fringe, so a fringe still falls over the forehead instead of being
-erased by it. `crop.hairline` raises it for a receding one or lowers it for a
-lot of hair worn low.
-
-⚠️ And it is a **balance**, not a single number: cutting the forehead in without
-also raising the hair mass leaves a thin band on top and everybody looks like
-they are going bald. The cap heights and the forehead height were tuned
-together against the contact sheet.
+They blink on their own clocks, so eight of them on one screen never blink
+together.
 
 ### ?faces
 
-`?faces` renders a contact sheet of all seven against every expression plus a
-damaged pass. `?faces&s=1.7` renders it at the size the ring actually draws a
-head, which is the only scale that matters — detail that reads only at 3x is
-decoration. Tuning a face by playing seven fights to reach it is how faces end
-up untuned. Not linked from anywhere.
-
-Three things found by rendering that sheet rather than by reading the code: the
-beards started at the cheekbone and flared wider than the skull, turning all
-four bearded fighters into one brown bib; the glasses were sized and tinted such
-that they read as opaque ski goggles; and the receding-temple notches were drawn
-mid-hair rather than at the hairline, so they floated as two skin-coloured dots.
+`?faces` renders all eight against every expression plus a damaged pass, at the
+size the ring draws them. Tuning a face by playing eight fights to reach it is
+how faces end up untuned. Not linked from anywhere.
 
 ## How a fight works
 
@@ -167,11 +153,18 @@ end of round three you have lost. You need the knockout.
 - **Yellow flash** — blockable. **Red flash** — you have to move; blocking does
   nothing. Punch-Out made you learn that from the animation alone; this gets
   three minutes of somebody's attention on a break, so it says so as well.
+- **Gold flash** — hit him right then. Only in a lift or a charge, and it is
+  worth waiting for.
 - **Counter** — punch during their wind-up (the last 45% of it) for triple
-  damage and a ★. That is the *only* way to earn a star; they cannot be ground
-  out by throwing more punches.
+  damage and a ★. Apart from tipping Weston's forklift and a slice of pizza,
+  that is the only way to earn a star; they cannot be ground out by throwing
+  more punches.
 - **Dodge, then hit.** A dodged punch leaves them wide open for 0.7s at double
   damage. That is where the damage actually comes from, not from trading.
+- **Perfect dodge.** Move inside the last 110ms (`P.perfect`) and it goes into
+  slow motion, the opening lasts 1.05s and you get three hearts back.
+- **Combos.** While he is open, swapping face and body adds 15% a swap, up to
+  60%. Leaning on one button is worth the plain double.
 - **Guard.** When their guard is up the face is unavailable and throwing at it
   costs three hearts. The body still gets through at half.
 - **Hearts** are stamina, and they are what stops mashing. Throwing into a
@@ -180,6 +173,36 @@ end of round three you have lost. You need the knockout.
   cannot punch at all for 2.4 seconds.
 - **Three knockdowns is a TKO**, both ways. When you go down, mash Body/Face to
   get up — the bar drains, so it is a real ask rather than a wait.
+
+## Signature moves
+
+One each, in `fight.sig`, and always announced: an arm goes up, the name goes
+across the screen, and then it happens. They can take a third of your health, and
+the deal is that you were told. The first comes at 6.5 seconds, or as soon as he
+is under 60%, then every 11 to 16.
+
+Every one has a right answer that leaves him worse off than if he had not tried
+it. Dodge a whole scripted run and he is wide open for 1.5 seconds; a counter or a
+star punch ends it on the spot.
+
+`goldWindow()` is the one definition of the moment to hit, used by both the rules
+and the flash, so the screen cannot say "now" when the rules disagree.
+
+## Between rounds
+
+Catering. Pick one with ◀, block or ▶, or tap it: **coffee** (stamina comes back
+twice as fast next round), **gaff tape** (50 health back instead of 25) or
+**pizza** (start the round with a star). Picking ends the break. The fight clock
+is stopped during it, so reading the table does not cost a place on the board.
+
+## Difficulty
+
+Checked with a bot playing your side at three skill levels (2026-12-23, 60 to
+100 fights each). A careful player wins the first six nearly every time in 20 to
+50 seconds. An average one beats Morton about a quarter of the time and Koan
+hardly ever; a good one beats Koan about seven times in ten. The signatures make
+Morton slightly easier than he was without one and leave the rest within a second
+or two.
 
 ## Pausing
 
@@ -197,9 +220,13 @@ the game in an iframe rather than opening a tab.
 
 ## The boards
 
-Ten per opponent, plus a **circuit** board for the total time to put all seven
-away in one run. One combined board would only ever be a Wooten board, the same
+Ten per opponent (except Adam), plus a **circuit** board for the total time to put
+all eight away in one run. One combined board would only ever be a Wooten board, the same
 reasoning as Out Run's per-rig times.
+
+⚠️ The first game never recorded one of these: it dropped the run every time the
+card came back between fights. `G.run.at` is who the run is up to, and the run is
+kept as long as that is who you fight next.
 
 A circuit run only starts if you start at fight 1. Picking up mid-card is fine
 and still sets per-opponent times, but it cannot produce a circuit time — and
@@ -207,7 +234,8 @@ the card screen says which of the two you are on. Time spent *losing* still
 counts toward a circuit run, which is the honest way to price a retry.
 
 Progress (who you have beaten) is kept in `localStorage`, so the ladder survives
-a reload. The circuit run itself is not — quitting halfway voids that run.
+a reload. Anybody who had progress in the first game keeps it, moved up by one
+for Adam. The circuit run itself is not — quitting halfway voids that run.
 
 ## Sound
 
@@ -258,9 +286,9 @@ The time is a number in a POST body, so anyone with devtools can send whatever
 they like. The function clamps times (6–600s a fight, 60–7200s a circuit) and
 strips HTML from names, so a bad request cannot corrupt the board or inject
 anything — but it cannot tell a real 41 seconds from an invented one. For
-coworkers that is fine. To wipe the board, bump `KEY` in `scores.mjs` — it is
-on `scores-v3` now, having been bumped twice already to drop probe rows left
-over from proving the store persists.
+coworkers that is fine. To wipe the board, change `KEY` in `scores.mjs`. It is
+`p2-scores-v1`. ⚠️ The first game's times are still in the same store under
+`scores-v3`; nothing reads or writes them now.
 
 ## Testing note
 

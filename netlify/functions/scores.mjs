@@ -1,4 +1,4 @@
-// Harvest Punch-Out — shared best times
+// Harvest Punch Out 2 — shared best times
 //
 // GET  /api/scores  -> every kept time as JSON
 // POST /api/scores  -> body {name, time, who} ; returns the updated board
@@ -16,8 +16,11 @@
 //     Wooten board and nobody would ever fight anyone else. A board each is
 //     what makes the CEO worth attempting.
 //
-// `circuit` is an eighth board: the total time to put all seven away in one
+// `circuit` is one board more: the total time to put all eight away in one
 // unbroken run, which is the only number that says you actually beat the game.
+//
+// Eight fights, seven boards. Adam Robertson opens the card and goes down to one
+// punch, so a time against him measures nothing but how fast you found the key.
 //
 // Everything is validated here. The time is a number in a POST body, so anyone
 // can curl a fake one; the bounds below stop a bad request corrupting the
@@ -25,13 +28,15 @@
 
 import { getStore } from '@netlify/blobs';
 
-// Bumped to v3 to drop the probe rows left behind while proving the store
-// persists and that strong consistency fixed the stale-read problem. Bumping
-// this is also how you wipe the board.
-const KEY = 'scores-v3';
+// The sequel's own board. Signature moves, perfect dodges and the corner break
+// all change how long a fight takes, so times from the first game would not be
+// comparable. ⚠️ They are not gone: the first game's rows are still in this store
+// under `scores-v3`, and nothing here reads or writes that key. Changing this
+// one is also how you wipe the board.
+const KEY = 'p2-scores-v1';
 const PER_BOARD = 10;
 
-// One entry per fighter, in circuit order, plus the full run. Keep this list in
+// One entry per fighter with a board, in circuit order, plus the full run. Keep this list in
 // step with ROSTER in index.html — an id that isn't here is filed under the
 // first fighter rather than being dropped, so a typo shows up as a wrong board
 // rather than as a score that silently vanished.
@@ -40,7 +45,7 @@ const BOARDS = [...FIGHTERS, 'circuit'];
 
 // A single fight can't legitimately be won inside six seconds, and anything
 // past ten minutes is somebody who wandered off mid-round. The circuit is the
-// sum of seven of them, so it gets its own far wider window.
+// sum of all eight, so it gets its own far wider window.
 const BOUNDS = { fight: [6, 600], circuit: [60, 7200] };
 const boundsFor = (who) => (who === 'circuit' ? BOUNDS.circuit : BOUNDS.fight);
 
