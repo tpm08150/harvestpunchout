@@ -56,7 +56,7 @@ reorders the card, and nothing else knows the sequence.
 
 | # | Nickname | Who | What they do | Signature |
 | --- | --- | --- | --- | --- |
-| 1 | Line Check | Adam Robertson | One clean punch and he is asleep. | none, he never gets that far |
+| 1 | The Dimmer | Adam Robertson | One clean punch and he is asleep. | none, he never gets that far |
 | 2 | Call Time | James Wooten | Telegraphs for 0.7s. One thing at a time. The tutorial. | **Last Call**: three jabs, each sooner than the last |
 | 3 | Double Booked | Pete McKiernan | Throws in twos. | **Back to Back**: left hook, right hook, no gap |
 | 4 | The Long Haul | Casey Faircloth | Body shots you cannot block. | **Road Case**: three body shots in a row |
