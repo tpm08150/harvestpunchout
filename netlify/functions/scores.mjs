@@ -2,6 +2,13 @@
 //
 // GET  /api/scores  -> every kept time as JSON
 // POST /api/scores  -> body {name, time, who} ; returns the updated board
+// GET  /api/scores?ghost=ID -> the fight behind a time, to box alongside
+//
+// A POST can carry the fight itself (`run`, see js/replay.js), kept in a blob of
+// its own so the board stays small, and `me`: a random id the browser made up.
+// One person holds one place per board, their best, so ten places are ten
+// people. `me` is never sent back out, only a hash of it (`by`), or anybody
+// could post as somebody else.
 //
 // Storage is Netlify Blobs, built into Netlify — no database, no API keys.
 // The whole board lives in one JSON blob.
@@ -26,7 +33,9 @@
 // can curl a fake one; the bounds below stop a bad request corrupting the
 // board or injecting anything, but they are not anti-cheat.
 
+import { createHash, randomBytes } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
+import { goodRun } from '../../js/replay.js';
 
 // The sequel's own board. Signature moves, perfect dodges and the corner break
 // all change how long a fight takes, so times from the first game would not be
@@ -35,6 +44,9 @@ import { getStore } from '@netlify/blobs';
 // one is also how you wipe the board.
 const KEY = 'p2-scores-v1';
 const PER_BOARD = 10;
+const MAX_BODY = 200_000;                 // a ten minute fight is well under this
+const ID = /^[a-f0-9]{16}$/;
+const ghostKey = (id) => `ghost/${id}`;
 
 // One entry per fighter with a board, in circuit order, plus the full run. Keep this list in
 // step with ROSTER in index.html — an id that isn't here is filed under the
@@ -72,12 +84,18 @@ const clean = (arr) => {
         time: Math.round(Math.max(lo, Math.min(hi, e.time)) * 1000) / 1000,
         who,
         when: Number(e.when) || Date.now(),
+        ...(ID.test(e.id) ? { id: e.id, ghost: !!e.ghost } : {}),
+        ...(ID.test(e.by) ? { by: e.by } : {}),
       };
     })
     .sort((a, b) => a.time - b.time || a.when - b.when);
 
   const kept = [];
-  for (const who of BOARDS) kept.push(...rows.filter((r) => r.who === who).slice(0, PER_BOARD));
+  for (const who of BOARDS) {
+    // One place each. Times from before anybody had an id all stand.
+    const held = new Set();
+    kept.push(...rows.filter((r) => { if (r.who !== who) return false; if (r.by) { if (held.has(r.by)) return false; held.add(r.by); } return true; }).slice(0, PER_BOARD));
+  }
   return kept;
 };
 
@@ -105,6 +123,13 @@ export default async (request) => {
 
   if (request.method === 'GET') {
     try {
+      const want = new URL(request.url).searchParams.get('ghost');
+      if (want != null) {
+        const run = ID.test(want) ? await store.get(ghostKey(want), { type: 'json' }) : null;
+        // A fight never changes once it is saved, so it only needs fetching once.
+        return run ? new Response(JSON.stringify(run), { status: 200, headers: { ...JSON_HEADERS, 'Cache-Control': 'public, max-age=31536000, immutable' } })
+          : new Response(JSON.stringify({ error: 'no such fight' }), { status: 404, headers: JSON_HEADERS });
+      }
       const raw = await store.get(KEY, { type: 'json' });
       return new Response(JSON.stringify(clean(raw)), { status: 200, headers: JSON_HEADERS });
     } catch (err) {
@@ -116,7 +141,9 @@ export default async (request) => {
   if (request.method === 'POST') {
     let entry;
     try {
-      entry = await request.json();
+      const raw = await request.text();
+      if (raw.length > MAX_BODY) return new Response(JSON.stringify({ error: 'too big' }), { status: 413, headers: JSON_HEADERS });
+      entry = JSON.parse(raw);
     } catch (err) {
       return new Response(JSON.stringify({ error: 'bad json' }), { status: 400, headers: JSON_HEADERS });
     }
@@ -132,7 +159,9 @@ export default async (request) => {
       return new Response(JSON.stringify({ error: 'bad time' }), { status: 400, headers: JSON_HEADERS });
     }
 
-    const row = clean([{ name: entry?.name, time, who, when: Date.now() }])[0];
+    const id = randomBytes(8).toString('hex'), run = who !== 'circuit' && goodRun(entry.run, time) ? entry.run : null;
+    const by = /^[a-f0-9]{32}$/.test(entry.me) ? createHash('sha256').update(entry.me).digest('hex').slice(0, 16) : undefined;
+    const row = clean([{ name: entry?.name, time, who, when: Date.now(), id, by, ghost: !!run }])[0];
 
     // Read-modify-write, same caveat as the other two boards: two people
     // finishing in the same second could have one write clobber the other.
@@ -141,17 +170,25 @@ export default async (request) => {
     try {
       current = (await store.get(KEY, { type: 'json' })) || [];
     } catch (err) {
-      current = [];
+      // ⚠️ Not "carry on with an empty board": the write below would then wipe
+      // every time there is. The page keeps the score in the browser instead.
+      return new Response(JSON.stringify({ error: 'read failed' }), { status: 503, headers: JSON_HEADERS });
     }
 
-    const next = clean([...(Array.isArray(current) ? current : []), row]);
+    const next = clean([...(Array.isArray(current) ? current : []), row]), kept = new Set(next.map((r) => r.id));
 
     try {
+      // The fight goes in before the board that points at it. If only the fight
+      // can't be saved, the time still counts.
+      if (run && kept.has(id)) try { await store.setJSON(ghostKey(id), run); } catch (err) { next.find((r) => r.id === id).ghost = false; }
       await store.setJSON(KEY, next);
     } catch (err) {
       return new Response(JSON.stringify({ error: 'write failed', detail: String(err && err.message || err) }),
         { status: 500, headers: JSON_HEADERS });
     }
+
+    // Fights nobody can reach any more.
+    await Promise.allSettled((Array.isArray(current) ? current : []).filter((r) => r.ghost && !kept.has(r.id)).map((r) => store.delete(ghostKey(r.id))));
 
     // Hand back the board we just computed rather than re-reading it. It is
     // identical to what was stored, it costs no second round trip, and it is

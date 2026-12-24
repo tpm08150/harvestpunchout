@@ -59,6 +59,28 @@
   .pad .star{border-color:var(--tape);color:var(--tape)}
   .pad .star:active,.pad .star.on{background:var(--tape);color:var(--house)}
 
+  /* The canvas, and the live match sheet that lies over it. One grid cell for
+     both, so on a phone a sheet taller than the canvas makes the stage taller
+     instead of scrolling inside it. */
+  .stage{display:grid} .stage>*{grid-area:1/1;min-width:0}
+  .sheet{background:rgba(10,8,18,.96);border:2px solid var(--brand);padding:14px 16px;color:#D5DAE3;font-size:13px;line-height:1.5;z-index:1}
+  .sheet[hidden],.modes[hidden]{display:none}
+  .sheet h2{font-family:'Press Start 2P',monospace;font-weight:400;font-size:14px;color:var(--tape);line-height:1.4}
+  .sheet .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+  .sheet p{margin:6px 0} .sheet .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 22px;align-items:start}
+  .sheet label{display:block;margin:8px 0 4px;font-size:11px;letter-spacing:1px;text-transform:uppercase}
+  .sheet input{font-family:'Press Start 2P',monospace;font-size:16px;letter-spacing:3px;text-transform:uppercase;width:100%;max-width:200px;
+    padding:9px 10px;background:var(--house);color:var(--tape);border:2px solid var(--truss);border-radius:3px}
+  .sheet .code{font-family:'Press Start 2P',monospace;font-size:26px;letter-spacing:5px;color:var(--tape);margin:6px 0 10px}
+  .sheet ul{list-style:none;margin:8px 0} .sheet li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(139,148,163,.3);padding:5px 0}
+  .sheet li.me{color:var(--tape)} .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .btn{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:12px;letter-spacing:.5px;text-transform:uppercase;min-height:40px;padding:6px 12px;
+    cursor:pointer;background:var(--deck);color:#D5DAE3;border:2px solid var(--truss);border-radius:4px;touch-action:manipulation}
+  .btn.go{background:var(--tape);color:var(--house);border-color:var(--tape)} .btn.on{border-color:var(--tape);color:var(--tape)}
+  .btn:disabled{opacity:.55;cursor:default} .btn.small{min-height:36px;font-size:11px;padding:4px 9px}
+  .btn:focus-visible,.pad button:focus-visible,.soundbtn:focus-visible,.sheet input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .modes{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;font-size:11.5px;color:#B4BCC9}
+
   .soundbtn{
     font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;
     letter-spacing:1px;text-transform:uppercase;cursor:pointer;
@@ -117,6 +139,7 @@
     .pad button{min-height:56px;font-size:12px}
     .meters{width:100%;margin-left:0;gap:10px}
   }
+  @media (max-width:640px){ .sheet .cols{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -131,7 +154,10 @@
     </div>
   </header>
 
-  <canvas id="cv" width="840" height="600" aria-label="Boxing ring"></canvas>
+  <div class="stage">
+    <canvas id="cv" width="840" height="600" aria-label="Boxing ring"></canvas>
+    <div class="sheet" id="sheet" role="dialog" aria-label="Live match" hidden></div>
+  </div>
 
   <div class="pad">
     <button id="bDodgeL" data-act="dodgeL">◀ Dodge<small>← or A</small></button>
@@ -141,6 +167,8 @@
     <button id="bFace" class="hit"  data-act="face">Face<small>Z or J</small></button>
     <button id="bStar" class="star" data-act="star">★ Star<small>Space</small></button>
   </div>
+
+  <div class="modes" id="modes" hidden></div>
 
   <div class="legend">
     <span class="yellow"><b>Yellow flash</b> — blockable</span>
@@ -165,7 +193,10 @@
   </div>
 </div>
 
-<script>
+<script type="module">
+import { at as runAt, barOf, fightDice, leftOf, nextUp, record, verdict } from './js/replay.js';
+import { CARD as LIVE_CARD, Duel, initials as three, knock, openDoor } from './js/live.js';
+import { ENDING, FIGHTS, OPENING, SETS } from './js/story.js';
 (() => {
 'use strict';
 
@@ -173,8 +204,9 @@
    Harvest Punch Out 2
    ----------------------------------------------------------------------------
    A Punch-Out-shaped fighter: you can't out-mash anyone, you learn their tell
-   and you punish it. Everything is drawn in code — no images to fetch, so the
-   page is one file, the same as Soundcheck and Out Run.
+   and you punish it. Everything is drawn in code, so there are no images to
+   fetch. The fight and the drawing are here; the story's words and rooms, the
+   fight recordings and live matches are in js/.
 
    The eight are real people here, drawn as caricatures rather than photos: a
    photograph of a colleague being punched is a different thing entirely, and
@@ -1005,7 +1037,7 @@ const PERKS = [
    frame. Out Run's notes on that hold here: spawning nodes at 60fps gives you a
    click track and eventually stalls the context. */
 const Snd = (() => {
-  let ac = null, master = null, sfx = null, mus = null, on = true, music = true, dead = false;
+  let ac = null, master = null, sfx = null, mus = null, on = true, music = true, dead = false, shh = false;
   let crowd = null, crowdGain = null;
 
   function ensure() {
@@ -1073,7 +1105,7 @@ const Snd = (() => {
   }
 
   function blip(freq, dur, type, gain, slideTo) {
-    if (!on) return; const a = ensure(); if (!a) return;
+    if (!on || shh) return; const a = ensure(); if (!a) return;
     const o = a.createOscillator(), g = a.createGain();
     o.type = type || 'square'; o.frequency.setValueAtTime(freq, a.currentTime);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), a.currentTime + dur);
@@ -1084,7 +1116,7 @@ const Snd = (() => {
   }
 
   function noise(dur, freq, gain, q) {
-    if (!on) return; const a = ensure(); if (!a) return;
+    if (!on || shh) return; const a = ensure(); if (!a) return;
     const len = Math.max(1, Math.floor(a.sampleRate * dur));
     const buf = a.createBuffer(1, len, a.sampleRate);
     const d = buf.getChannelData(0);
@@ -1158,6 +1190,7 @@ const Snd = (() => {
     duckMusic(v) { const a = ensure(); if (a) mus.gain.setTargetAtTime(music && on ? v : 0, a.currentTime, 0.2); },
     crowd(level) { const a = ensure(); if (a && crowdGain) crowdGain.gain.setTargetAtTime(level, a.currentTime, 0.4); },
     suspend, wake,
+    hush(v) { shh = v; },              // while a live match catches up with the clock
     bell() { blip(880, 0.5, 'sine', 0.3); blip(1320, 0.6, 'sine', 0.18); },
     land() { noise(0.10, 340, 0.42, 0.8); blip(150, 0.07, 'square', 0.14, 60); },
     big()  { noise(0.20, 190, 0.60, 0.7); blip(90, 0.16, 'square', 0.22, 40); },
@@ -1219,12 +1252,23 @@ async function loadBoard() {
   paintBoards();
 }
 
-async function postScore(name, time, who) {
+/** A random name for this browser, so one person holds one place on each board. */
+const ME = (() => {
+  try {
+    let v = localStorage.getItem('harvest-punchout-me');
+    if (!/^[a-f0-9]{32}$/.test(v || '')) { v = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('harvest-punchout-me', v); }
+    return v;
+  } catch (e) { return undefined; }
+})();
+let MY_HASH = '';        // how the board refers to this browser
+if (ME && window.crypto && crypto.subtle) crypto.subtle.digest('SHA-256', new TextEncoder().encode(ME)).then(b => { MY_HASH = [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join('').slice(0, 16); }).catch(() => {});
+
+async function postScore(name, time, who, run) {
   if (BOARD_LIVE) {
     try {
       const r = await fetch(API, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, time, who }),
+        body: JSON.stringify({ name, time, who, run, me: ME }),
       });
       if (r.ok) { BOARD = await r.json(); paintBoards(); return true; }
     } catch (e) { /* fall through to local */ }
@@ -1303,9 +1347,14 @@ const typing = (e) => {
   return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
 };
 
+// A button outside the pad is a button: Enter and Space press it.
+const pressing = (e) => (e.code === 'Enter' || e.code === 'Space') && e.target && e.target.tagName === 'BUTTON' && !e.target.closest('.pad');
+
 addEventListener('keydown', (e) => {
-  if (typing(e)) return;
+  if (!sheet.hidden) { if (e.code === 'Escape' && !G.room) closeSheet(); return; }
+  if (typing(e) || pressing(e)) return;
   Snd.resume();
+  if (e.code === 'Escape' && G.screen === 'scene') { endScene(); e.preventDefault(); return; }
   if (e.code === 'KeyM') { syncSound(Snd.toggleMusic()); e.preventDefault(); return; }
   if (e.code === 'KeyP') { togglePause(); e.preventDefault(); return; }
   // Anything else while paused simply un-pauses. Being stuck behind one
@@ -1340,6 +1389,7 @@ document.querySelectorAll('.pad button').forEach(btn => {
   const down = (e) => {
     e.preventDefault();
     try { window.focus(); } catch (err) { /* not embedded */ }
+    if (!sheet.hidden) return;
     Snd.resume();
     if (resumeIfPaused()) return;
     if (G.screen === 'select' && (act === 'dodgeL' || act === 'dodgeR')) {
@@ -1397,6 +1447,8 @@ const G = {
   fight:null,
   run:null,            // an in-progress circuit: {total, at}, `at` being who is next in it
   paused:false,
+  scene:null,          // {panels, n, t, then} while the story is talking
+  room:null, live:null, // a live match room, and the fight being fought in it
   flash:0, shake:0,
   stop:0, slow:0,      // ms of freeze on a big hit, and of slow motion after a perfect dodge
   msg:'', msgT:0,
@@ -1407,10 +1459,12 @@ setProgress(progress());
 G.idx = Math.min(progress(), ROSTER.length - 1);
 G.pick = CARRIED ? 0 : G.idx;      // there is somebody new at the bottom: meet him first
 
-function newFight(i) {
+function newFight(i, seed) {
   const R = ROSTER[i], F = R.fight;
   return {
     i, R,
+    dice: fightDice(seed == null ? Math.floor(Math.random() * 2 ** 32) : seed),
+    rec: [], rival: null, // your fight as it goes, and whoever is fighting beside you
     phase:'intro', pt:0,
     round:1, roundLeft:ROUND_MS, clock:0,
     opp:{
@@ -1431,6 +1485,7 @@ function newFight(i) {
 
 function startFight(i) {
   G.fight = newFight(i);
+  bringGhost(G.fight);
   G.screen = 'fight';
   Snd.kick(); Snd.crowd(0.06);
 }
@@ -1438,10 +1493,11 @@ function startFight(i) {
 /* `advance` is the one "any button continues" handler, so Enter, a tap on the
    canvas and a pad button all do the same thing on every non-fighting screen. */
 function advance() {
-  if (G.screen === 'title') {
-    G.screen = 'select';
+  if (G.screen === 'scene') { nextPanel(); }
+  else if (G.screen === 'title') {
     Snd.kick();
     Snd.crowd(0);
+    tell('open', OPENING, () => { G.screen = 'select'; });
   } else if (G.screen === 'select') {
     if (G.pick > progress()) { Snd.miss(); return; }   // locked: look, don't fight
     G.idx = G.pick;
@@ -1452,14 +1508,16 @@ function advance() {
     // no circuit time was ever recorded by anybody.
     if (G.idx === 0) G.run = { total:0, at:0 };
     else if (G.run && G.run.at !== G.idx) G.run = null;
-    startFight(G.idx);
+    const R = ROSTER[G.idx]; tell('b-' + R.id, FIGHTS[R.id].before, () => startFight(G.idx));
   } else if (G.screen === 'result') {
     if (G.pending) return;               // sign it first
     const f = G.fight;
     if (f && f.over < 500) return;       // still mashing from the fight
+    if (f && f.live) { lobby(); return; }
     if (f && f.result === 'win') {
-      if (G.idx >= ROSTER.length - 1) { G.screen = 'done'; }
-      else { G.idx += 1; G.pick = G.idx; G.screen = 'select'; }
+      const id = f.R.id, last = G.idx >= ROSTER.length - 1;
+      if (!last) { G.idx += 1; G.pick = G.idx; }
+      tell('a-' + id, last ? [...FIGHTS[id].after, ...ENDING] : FIGHTS[id].after, () => { G.screen = last ? 'done' : 'select'; });
     } else {
       G.pick = G.idx; G.screen = 'select';
     }
@@ -1486,6 +1544,7 @@ function cardMove(dir) {
  *  swallow the interaction that resumed rather than also acting on it. */
 function resumeIfPaused() {
   if (!G.paused) return false;
+  if (G.live) { G.paused = false; return false; }
   G.paused = false;
   Snd.wake();
   return true;
@@ -1493,6 +1552,7 @@ function resumeIfPaused() {
 
 function togglePause() {
   if (G.screen !== 'fight') return;
+  if (G.live) { say('NO PAUSE IN A LIVE MATCH', 900); return; }
   G.paused = !G.paused;
   // Suspend rather than duck. Paused used to leave the crowd and the engine of
   // the music running, which is the same complaint as a backgrounded tab.
@@ -1516,8 +1576,7 @@ function takePerk(n) {
 }
 
 /* ============================ fight logic ================================ */
-const rnd = (a, b) => a + Math.random() * (b - a);
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const rnd = (d, a, b) => a + d() * (b - a);
 
 function say(msg, ms) { G.msg = msg; G.msgT = ms || 900; }
 
@@ -1537,18 +1596,21 @@ function chooseAction(f) {
   // On a timer, and once early if you are running away with it: the best part of
   // a fight should not be something only the people losing it get to see.
   if (R.sig && o.chain === 0 && (o.sigIn <= 0 || (!o.sigSeen && o.hp / o.max < 0.6))) { callSig(f); return; }
-  if (Math.random() < R.guard && o.chain === 0) {
-    o.state = 'guard'; o.t = 0; o.dur = rnd(500, 1100) * sp;
+  // ⚠️ All three thrown every time, used or not: it keeps the punches in the same
+  // order for both people in a live match, whatever each of them has done.
+  const [g, len, m] = [f.dice.act(), f.dice.act(), f.dice.act()];
+  if (g < R.guard && o.chain === 0) {
+    o.state = 'guard'; o.t = 0; o.dur = (500 + len * 600) * sp;
     return;
   }
-  const mv = pick(R.moves);
+  const mv = R.moves[Math.floor(m * R.moves.length)];
   o.move = mv; o.state = 'wind'; o.t = 0; o.dur = Math.max(140, mv.tell * sp);
 }
 
 function idleGap(f) {
   const R = f.R.fight, sp = oppSpeed(f);
   f.opp.state = 'idle'; f.opp.t = 0;
-  f.opp.dur = rnd(R.gap[0], R.gap[1]) * sp;
+  f.opp.dur = rnd(f.dice.gap, R.gap[0], R.gap[1]) * sp;
   f.opp.chain = 0;
   f.streak = 0; f.hits = 0; f.lastAim = null;
 }
@@ -1565,7 +1627,7 @@ function idleGap(f) {
 function callSig(f) {
   const o = f.opp;
   o.state = 'call'; o.t = 0; o.dur = 850; o.sigHit = false; o.cracks = 0;
-  o.sigIn = rnd(SIG_AGAIN[0], SIG_AGAIN[1]); o.sigSeen = true;
+  o.sigIn = rnd(f.dice.sig, SIG_AGAIN[0], SIG_AGAIN[1]); o.sigSeen = true;
   say(f.R.fight.sig.name + '!', 1000);
   Snd.horn(); Snd.crowd(0.12);
 }
@@ -1947,7 +2009,7 @@ function updateFight(dt) {
       if (o.t >= o.dur) {
         if (o.script) { nextScripted(f); break; }
         const R = f.R.fight;
-        if (o.chain < R.combo - 1 && Math.random() < 0.72) { o.chain++; chooseAction(f); }
+        if (o.chain < R.combo - 1 && f.dice.chain() < 0.72) { o.chain++; chooseAction(f); }
         else idleGap(f);
       }
       break;
@@ -1982,6 +2044,7 @@ function updateFight(dt) {
 function onFightOver() {
   const f = G.fight;
   const secs = f.clock / 1000;
+  if (f.live) { liveOver(f, secs); G.screen = 'result'; return; }
 
   if (f.result === 'win') {
     if (f.i + 1 > progress()) setProgress(f.i + 1);
@@ -1993,7 +2056,7 @@ function onFightOver() {
         G.run = null;
       }
     }
-    if (!f.R.fight.glass) queueScore(secs, f.R.id);
+    if (!f.R.fight.glass) { keepBest(f.R.id, secs, f.rec); queueScore(secs, f.R.id, f.rec); }
   } else if (G.run) {
     // A loss does not void the run — the time you spent losing still counts,
     // which is the honest way to price a retry.
@@ -2003,7 +2066,8 @@ function onFightOver() {
 }
 
 function makesBoard(time, who) {
-  const rows = rowsFor(who);
+  const rows = rowsFor(who), mine = MY_HASH && rows.find(r => r.by === MY_HASH);
+  if (mine) return time < mine.time;          // one place each, so only a better one is worth signing
   return rows.length < 10 || time < rows[rows.length - 1].time;
 }
 
@@ -2012,9 +2076,9 @@ const initials = document.getElementById('initials');
 const signNote = document.getElementById('signNote');
 
 let signQueue = [];
-function queueScore(time, who) {
+function queueScore(time, who, run) {
   if (!makesBoard(time, who)) return;
-  signQueue.push({ time, who });
+  signQueue.push({ time, who, run });
   if (!G.pending) nextSign();
 }
 function nextSign() {
@@ -2031,14 +2095,291 @@ async function saveSign() {
   if (!G.pending) return;
   const name = (initials.value || 'AAA').replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'AAA';
   try { localStorage.setItem('harvest-punchout-name', name); } catch (e) { /* ignore */ }
-  const { time, who } = G.pending;
+  const { time, who, run } = G.pending;
   G.pending = null;
   signbox.classList.remove('show');
-  await postScore(name, time, who);
+  await postScore(name, time, who, run);
   nextSign();
 }
 document.getElementById('signSave').addEventListener('click', saveSign);
 initials.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveSign(); } });
+
+/* ============================ the story ================================== */
+const SEEN_KEY = 'harvest-punchout-2-story';
+let seen = {};
+try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {}; } catch (e) { /* private mode */ }
+/** Play some panels, once ever, then carry on. */
+function tell(id, panels, then) {
+  if (seen[id] || !panels.length) { then(); return; }
+  seen[id] = 1; try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) { /* private mode */ }
+  G.screen = 'scene'; G.scene = { panels, n: 0, t: 0, then };
+}
+const wordsOf = (p) => p.say || p.note || '';
+const TYPE = 24;                         // ms a letter
+function nextPanel() {
+  const S = G.scene, p = S.panels[S.n];
+  if (S.t < 200) return;
+  if (S.t < wordsOf(p).length * TYPE) { S.t = 1e6; return; }     // first press finishes the line
+  Snd.count();
+  if (++S.n < S.panels.length) S.t = 0; else endScene();
+}
+function endScene() { const S = G.scene; G.scene = null; if (S) S.then(); }
+function replayStory() { seen = {}; tell('open', OPENING, () => { G.screen = 'select'; G.pick = 0; }); }
+
+/* ============================ ghosts ===================================== */
+/* Your own best is kept here too, so there is always somebody to fight beside
+   once you have won, board or no board. */
+const BEST_KEY = 'harvest-punchout-2-best';
+let MINE = {};
+try { MINE = JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {}; } catch (e) { /* private mode */ }
+function keepBest(who, time, run) {
+  if (MINE[who] && MINE[who].time <= time) return;
+  MINE[who] = { time, run }; ghostPick = null;
+  try { localStorage.setItem(BEST_KEY, JSON.stringify(MINE)); } catch (e) { /* full, or private mode */ }
+}
+const RUNS = new Map();                  // id -> the fight, or a promise of it
+let ghostPick = null;                    // null: whoever is next up from you. 'off', 'me', or an id
+const GHOST_COL = '#4FD1E0', LIVE_COL = '#FF9A3D';
+const mineOf = (who) => (MINE[who] && MINE[who].time) || null;
+const ghostRows = (who) => rowsFor(who).filter(r => r.ghost && r.by !== MY_HASH);
+function ghostFor(who) {
+  if (ghostPick === 'off') return null;
+  const rows = ghostRows(who), me = MINE[who] ? { id: 'me', name: 'YOU', time: MINE[who].time } : null;
+  if (ghostPick === 'me' && me) return me;
+  return rows.find(r => r.id === ghostPick) || nextUp(rows, mineOf(who)) || me;
+}
+function fetchRun(g) {
+  if (!RUNS.has(g.id)) RUNS.set(g.id, fetch(API + '?ghost=' + g.id).then(r => (r.ok ? r.json() : null)).catch(() => null).then(run => { if (run) RUNS.set(g.id, run); else RUNS.delete(g.id); return run; }));
+  return RUNS.get(g.id);
+}
+function bringGhost(f) {
+  const g = ghostFor(f.R.id); if (!g) return;
+  const bring = (run) => { if (run && G.fight === f) f.rival = { ghost: true, name: g.id === 'me' ? 'BEST' : g.name, col: GHOST_COL, p: run, end: { won: true, t: g.time, left: 0 }, at: 0 }; };
+  if (g.id === 'me') bring(MINE[f.R.id].run); else Promise.resolve(fetchRun(g)).then(bring);
+}
+
+/* Keep the recording going, and move whoever is beside you along with it. A
+   ghost is wherever they were at this point on the clock. Somebody live is the
+   newest thing we have heard, played back no faster than it happened. */
+function beside(f, dt) {
+  record(f, held.block);
+  const r = f.rival;
+  if (r) {
+    if (r.ghost) r.at = f.clock;
+    else { const end = r.p.length / 4 * 100; r.at = Math.min(end + 200, Math.max(end - 2500, r.at + dt * (end - r.at > 350 ? 1.3 : 1))); }
+    r.now = runAt(r.p, r.at);
+    const theirs = r.end && r.at >= r.end.t * 1000 - 50;
+    if (theirs && !r.told) { r.told = true; if (f.phase === 'fight' && r.end.won) { say(r.name + (r.ghost ? ' HAD HIM BY NOW' : ' GOT HIM'), 1300); Snd.horn(); } }
+  }
+  if (f.live && G.room) {
+    const L = f.live, n = f.rec.length / 4;
+    if (n > L.sent && (n - L.sent >= 1)) { G.room.sample(L.sent, f.rec.slice(L.sent * 4)); L.sent = n; }
+    const rest = f.phase === 'rest'; if (rest !== L.rest) { L.rest = rest; G.room.rest(rest); }
+    if (f.phase === 'over' && !L.ended) { L.ended = true; L.mine = { t: f.clock / 1000, won: f.result === 'win', left: f.result === 'win' ? 0 : leftOf(f.opp) }; G.room.end(L.mine); }
+  }
+}
+/** One line on how you did against them. */
+function besideLine(f) {
+  const r = f.rival; if (!r) return null;
+  if (!r.end) return { text: r.gone ? `${r.name} LEFT` : `${r.name} IS STILL IN THERE`, col: '#D5DAE3' };
+  const v = verdict({ won: f.result === 'win', t: f.clock / 1000, left: f.result === 'win' ? 0 : leftOf(f.opp) }, r.end), who = r.ghost && r.name === 'BEST' ? 'YOUR BEST' : r.name;
+  const by = f.result === 'win' && r.end.won ? ` BY ${fmt(Math.abs(r.end.t - f.clock / 1000))}` : '';
+  return v > 0 ? { text: `YOU BEAT ${who}${by}`, col: '#8BC542' } : v < 0 ? { text: `${who} BEAT YOU${by}`, col: '#FF9A3D' } : { text: `A DRAW WITH ${who}`, col: '#D5DAE3' };
+}
+
+/* ============================ live matches =============================== */
+const sheet = document.getElementById('sheet');
+const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NAME_KEY = 'harvest-punchout-name';
+const myName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } };
+const nickOf = (id) => ROSTER.find(R => R.id === id).nick;
+let door = null, busy = false;
+
+function closeSheet() { sheet.hidden = true; sheet.innerHTML = ''; }
+function openLive(code) {
+  if (G.room) { lobby(); return; }
+  if (G.screen === 'fight') return;
+  sheet.hidden = false;
+  sheet.innerHTML = `<div class="top"><h2>Live match</h2><button class="btn small" data-do="shut">Back</button></div>
+    <p>Two of you, the same opponent, the same bell. Whoever knocks him out sooner wins. One person starts a match and gives the other the code.</p>
+    <form id="joinForm" class="cols"><div><label for="liveName">Your initials</label><input id="liveName" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(myName())}">
+    <p class="row" style="margin-top:14px"><button type="button" class="btn go" data-do="host">Start a match</button></p></div>
+    <div><label for="liveCode">Or their code</label><input id="liveCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(code || '')}">
+    <p class="row" style="margin-top:14px"><button class="btn${code ? ' go' : ''}">Join with the code</button></p></div></form><p id="liveSay" role="status"></p>`;
+  document.getElementById('joinForm').addEventListener('submit', (e) => { e.preventDefault(); joinLive(); });
+  document.getElementById(myName() && code ? 'liveCode' : 'liveName').focus();
+}
+const liveSay = (s) => { const el = document.getElementById('liveSay'); if (el) el.textContent = s; };
+function takeName() { const n = three(document.getElementById('liveName').value); try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* private mode */ } return n; }
+const why = (e) => (e.status === 404 ? 'No match has that code. Check it, or ask for a new one.' : e.status === 409 ? 'That match already has two people in it.' : e.status ? 'Live matches are not available right now. Try again in a minute.' : 'Could not reach them. Try again, or ask for a new code.');
+async function getIn(doing, go) {
+  if (busy) return; busy = true; const name = takeName(); liveSay(doing);
+  sheet.querySelectorAll('.btn:not([data-do=shut])').forEach(b => { b.disabled = true; });
+  try { await go(name); } catch (e) { sheet.querySelectorAll('.btn').forEach(b => { b.disabled = false; }); liveSay(why(e)); }
+  busy = false;
+}
+const backedOut = () => !document.getElementById('joinForm');
+function hostLive() {
+  return getIn('Getting a code…', async (name) => {
+    let room = null;
+    const d = await openDoor((link) => { if (room) room.add(link); }, () => { if (room) room.shut('closed'); });
+    if (backedOut()) { d.close(); return; }
+    door = d; room = G.room = new Duel({ host: true, name, who: LIVE_CARD[Math.max(0, LIVE_CARD.indexOf(ROSTER[G.pick].id))], hear: heard });
+    G.roomNote = ''; lobby();
+  });
+}
+function joinLive() {
+  const code = document.getElementById('liveCode').value.trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) { liveSay('The code is four letters.'); return; }
+  return getIn('Finding them…', async (name) => {
+    const link = await knock(code, { relay: new URLSearchParams(location.search).has('relay') });
+    if (backedOut()) { link.close(); return; }
+    G.room = new Duel({ host: false, name, who: 'wooten', hear: heard }); G.room.code = code; G.roomNote = ''; G.room.enter(link); lobby();
+  });
+}
+function heard(type, d) {
+  const L = G.live, r = L && L.rival;
+  if (type === 'room') { if (!sheet.hidden) lobby(); }
+  else if (type === 'load') liveLoad(d);
+  else if (type === 'go') { if (G.live) G.live.at = d.at; }
+  else if (type === 'p') { if (r && d.i <= r.p.length / 4) r.p.splice(d.i * 4, Infinity, ...d.d); }
+  else if (type === 'rest') { if (r) r.rest = d.on; }
+  else if (type === 'end') { if (r) { r.end = d; r.rest = false; } if (!sheet.hidden) lobby(); }
+  else if (type === 'left') { if (r && !r.end) r.gone = true; G.roomNote = `${d.name} left.`; if (G.screen === 'fight') say(d.name + ' LEFT', 1000); if (!sheet.hidden) lobby(); }
+  else if (type === 'closed') {
+    const them = G.room && G.room.them; if (door) { door.close(); door = null; } G.room = null; if (r && !r.end) r.gone = true;
+    G.roomNote = d.why === 'old' ? 'One of you has an older copy of the game. Both reload the page and try again.' : them ? `${them} left, so the match is closed.` : 'The match is closed.';
+    if (G.screen === 'fight') say(d.why === 'old' ? 'RELOAD THE PAGE' : 'THEY LEFT', 1000); else over();
+  }
+}
+/** Out of the room for good, with a word about why. */
+function over() { const note = G.roomNote; G.live = null; G.fight = null; G.screen = 'select'; Snd.crowd(0); openLive(); liveSay(note); }
+function leaveLive() { if (G.room) G.room.leave(); if (door) { door.close(); door = null; } G.room = null; G.live = null; G.fight = null; G.paused = false; G.screen = 'select'; Snd.crowd(0); closeSheet(); }
+
+function liveLoad({ who, seed, name }) {
+  closeSheet(); G.paused = false; G.pending = null; signQueue = []; signbox.classList.remove('show');
+  const f = newFight(ROSTER.findIndex(R => R.id === who), seed);
+  f.rival = { ghost: false, name, col: LIVE_COL, p: [], end: null, at: 0 };
+  f.live = { sent: 0, rest: false, ended: false, mine: null };
+  G.live = { rival: f.rival, at: null }; G.fight = f; G.screen = 'wait'; G.stop = G.slow = G.msgT = 0; queued = null;
+  Snd.kick(); G.room.loaded();
+}
+function liveStart() { G.screen = 'fight'; Snd.crowd(0.06); }
+function liveOver(f, secs) {
+  if (f.result === 'win') { keepBest(f.R.id, secs, f.rec); if (makesBoard(secs, f.R.id)) postScore(G.room ? G.room.name : three(myName()), secs, f.R.id, f.rec); }
+  setTimeout(() => { if (G.fight === f && G.screen === 'result') lobby(); }, 2600);
+}
+/** The room: who is in it, what they are fighting, and how the last one went. */
+function lobby() {
+  const D = G.room; if (!D) { if (G.live) over(); return; }
+  const f = G.fight, done = f && f.live && f.live.mine, r = done && f.rival, line = done && besideLine(f), waiting = done && D.phase === 'fight';
+  const kept = document.activeElement && sheet.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const how = (e) => (e.won ? `Knockout in ${fmt(e.t)}` : `Stopped with ${Math.max(1, Math.round((1 - e.left) * 100))}% done`);
+  const rows = done ? [[D.name + ' (you)', how(f.live.mine), 1], [r.name, r.end ? how(r.end) : r.gone ? 'Left' : 'Still fighting', 0]] : [[D.name + ' (you)', 'Ready', 1], ...(D.them ? [[D.them, 'Ready', 0]] : [])];
+  if (done && !r.end) rows.reverse(); else if (done && verdict(f.live.mine, r.end) < 0) rows.reverse();
+  const code = D.host ? door.code : D.code, can = D.host && D.them && D.phase === 'lobby';
+  sheet.hidden = false;
+  sheet.innerHTML = `<div class="top"><h2>${done ? esc(line.text) : D.host ? 'Your match' : esc(D.them || 'Joining') + "'s match"}</h2><button class="btn small" data-do="leave">Leave</button></div>
+    <div class="cols"><div><p>Match code</p><div class="code">${esc(code)}</div>${D.host && !D.them ? '<button class="btn small" data-do="copy">Copy link</button>' : ''}
+      <ul>${rows.map(([n, h, me]) => `<li${me ? ' class="me"' : ''}><b>${esc(n)}</b><span>${esc(h)}</span></li>`).join('')}</ul></div>
+    <div><p>Opponent</p>${D.host ? `<div class="row">${LIVE_CARD.map(id => `<button class="btn small${id === D.who ? ' on' : ''}" aria-pressed="${id === D.who}" data-do="who" data-v="${id}"${D.phase !== 'lobby' ? ' disabled' : ''}>${esc(nickOf(id))}</button>`).join('')}</div>` : `<div class="code" style="font-size:14px;letter-spacing:1px">${esc(nickOf(D.who))}</div>`}
+      ${D.host ? `<p class="row" style="margin-top:12px"><button class="btn go" data-do="start"${can ? '' : ' disabled'}>${done ? 'Fight again' : 'Start the fight'}</button></p>` : ''}
+      <p role="status" id="liveSay">${esc(waiting ? `Waiting for ${r.name} to finish.` : !D.them ? (G.roomNote + ' Waiting for somebody to join.').trim() : D.host ? `${D.them} is in.` : `Waiting for ${D.them} to start.`)}</p></div></div>`;
+  if (kept && kept.do) { const b = sheet.querySelector(`[data-do="${kept.do}"]${kept.v ? `[data-v="${kept.v}"]` : ''}`); if (b) b.focus(); }
+}
+async function copyLink() {
+  const url = `${location.origin}${location.pathname}?match=${door.code}`;
+  try { await navigator.clipboard.writeText(url); liveSay('Link copied. Send it to whoever you want to fight beside.'); } catch (e) { liveSay('Give them the code: ' + door.code); }
+}
+sheet.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
+  Snd.resume();
+  ({ shut: closeSheet, host: hostLive, leave: leaveLive, copy: copyLink, who: () => G.room.pick(b.dataset.v), start: () => G.room.start() }[b.dataset.do] || (() => {}))();
+});
+addEventListener('pagehide', () => { if (G.room) G.room.leave(); if (door) door.close(); });
+
+/* -- the row of buttons under the pad -- */
+const modes = document.getElementById('modes');
+let modesKey = '';
+function syncModes() {
+  const S = G.screen, who = ROSTER[G.pick].id, rows = S === 'select' ? ghostRows(who) : [], g = S === 'select' ? ghostFor(who) : null;
+  const key = [S, G.pick, ghostPick, rows.map(r => r.id).join(), mineOf(who), !!G.live, !!G.room, sheet.hidden, !!G.pending].join('|');
+  if (key === modesKey) return; modesKey = key;
+  if (g && g.id !== 'me') fetchRun(g);
+  let h = '';
+  if (!sheet.hidden) h = '';
+  else if (S === 'scene') h = '<button class="btn small" data-do="skip">Skip</button>';
+  else if (G.live) h = '<span>Live matches don\'t pause.</span><button class="btn small" data-do="leave">Leave the match</button>';
+  else if (S === 'title' || S === 'select' || S === 'done') {
+    const chip = (id, label) => `<button class="btn small${(g ? g.id : 'off') === id ? ' on' : ''}" aria-pressed="${(g ? g.id : 'off') === id}" data-do="ghost" data-v="${id}">${esc(label)}</button>`;
+    const any = rows.length || MINE[who];
+    if (S === 'select' && !ROSTER[G.pick].fight.glass) h = `<div class="row"><span>Fight beside:</span>${any ? rows.slice(0, 10).map(r => chip(r.id, `${r.name} ${fmt(r.time)}`)).join('') + (MINE[who] ? chip('me', `Your best ${fmt(MINE[who].time)}`) : '') + chip('off', 'Nobody') : '<span>nobody yet. Win one and everyone else can fight beside you.</span>'}</div>`;
+    h += '<div class="row"><button class="btn small go" data-do="live">Live match</button><button class="btn small" data-do="story">Replay the story</button></div>';
+  }
+  modes.innerHTML = h; modes.hidden = !h;
+}
+modes.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-do]'); if (!b) return;
+  Snd.resume(); b.blur();
+  ({ skip: endScene, leave: leaveLive, live: () => openLive(), story: replayStory, ghost: () => { ghostPick = b.dataset.v; } }[b.dataset.do])();
+});
+
+/* -- drawing all of that -- */
+/** Whoever is fighting beside you, and how they are getting on with him. */
+function drawRival(f, t) {
+  const r = f.rival, n = r.now || { doing: 'idle', t: 0, left: 1, hp: 100, end: false }, out = r.end && r.at >= r.end.t * 1000 - 50, d = out || r.rest ? 'idle' : n.doing;
+  const y = { state: 'idle', t: n.t, dur: 1, punch: d.endsWith('R') ? 'R' : 'L', aim: d.startsWith('body') ? 'body' : 'face' };
+  if (d.startsWith('dodge')) { y.state = 'dodge'; y.dur = P.dodgeDur; } else if (/^(face|body)/.test(d)) { y.state = 'punch'; y.dur = P.punchWind + P.punchAct + P.punchRec; }
+  else if (d === 'star') { y.state = 'star'; y.punch = 'star'; y.dur = P.starWind + P.starAct + P.starRec; } else if (d === 'hurt') { y.state = 'hurt'; y.dur = P.hurtDur; } else if (d === 'down') y.state = 'down';
+  if (y.t >= y.dur && d !== 'down') y.state = 'idle';
+  if (!r.gone) drawBoxer(y, t, { block: d === 'block', gassed: false, tint: r.col, dx: -122, dy: 14 });
+
+  const b = barOf(out && r.end.won ? 0 : n.left), X = 18, Yy = 32, w = 78, lead = r.end && out ? 0 : n.left - leftOf(f.opp);
+  box(X, Yy, w, 38, '#0B0910'); frameBox(X, Yy, w, 38, r.col);
+  text(r.name, X + 5, Yy + 13, 8, r.col, 'left');
+  const word = r.gone ? 'LEFT' : out ? (r.end.won ? fmt(r.end.t) : 'STOPPED') : r.rest ? 'CATERING' : d === 'down' ? 'DOWN!' : '';
+  if (word) mono(word, X + w - 4, Yy + 12, 8, '#F4F1EA', 'right');
+  else for (let i = 0; i < 3; i++) box(X + w - 10 - i * 8, Yy + 6, 5, 5, i < b.downs ? '#FF4D3D' : '#2A3140');
+  box(X + 5, Yy + 18, w - 10, 5, '#20242B'); box(X + 5, Yy + 18, Math.round((w - 10) * b.bar), 5, f.R.corner);
+  box(X + 5, Yy + 25, w - 10, 3, '#20242B'); box(X + 5, Yy + 25, Math.round((w - 10) * n.hp / 100), 3, n.hp > 35 ? '#3FBF8F' : '#FF4D3D');
+  if (!out && !r.gone && f.clock > 1500) mono(Math.abs(lead) < 0.012 ? 'LEVEL' : lead > 0 ? 'YOU LEAD' : 'THEY LEAD', X + w / 2, Yy + 36, 8, Math.abs(lead) < 0.012 ? '#9AA3B2' : lead > 0 ? '#8BC542' : '#FF9A3D');
+}
+function drawWait(t) {
+  drawRing(t); veil('rgba(7,6,15,.72)'); const f = G.fight;
+  shout(`${G.room ? G.room.name : 'YOU'} + ${f.rival.name}`, W / 2, 110, 24, '#E8E337');
+  mono('SAME OPPONENT. SAME BELL. FIRST KNOCKOUT WINS.', W / 2, 136, 8, '#D5DAE3'); text(f.R.nick, W / 2, 166, 16, f.R.corner);
+  if (Math.floor(t / 400) % 2) text('GET READY', W / 2, 200, 8, '#F4F1EA');
+}
+const setSprite = (id, prop) => sprite('S' + id + (prop || ''), VW, 107, (o) => SETS[id].draw((x, y, w, h, c) => { const v = rgb(c); for (let b = Math.max(0, y); b < Math.min(107, y + h); b++) for (let a = Math.max(0, x); a < Math.min(VW, x + w); a++) o[b * VW + a] = v; }, prop));
+/** The form. A line a fighter, and a scrawl on each one you have earned. */
+function drawForm(n, t) {
+  box(0, 0, W, 214, '#2A2230'); for (let y = 6; y < 214; y += 14) box(0, y, W, 2, '#342A3C');
+  box(104, 8, 216, 200, '#14110A'); box(100, 4, 216, 200, '#EFE9DE'); box(100, 4, 216, 18, '#8BC542');
+  text('PURCHASE REQUEST', 208, 17, 8, '#14110A'); mono('ITEM: COFFEE MACHINE, ONE (1)', 110, 36, 8, '#3B404C', 'left'); mono('REASON: LOOK AT US', 110, 47, 8, '#3B404C', 'left');
+  ROSTER.forEach((R, i) => {
+    const y = 64 + i * 18; mono(R.name.toUpperCase(), 110, y, 8, '#59616F', 'left'); box(222, y + 1, 84, 1, '#9AA3B2');
+    if (i >= n) return;
+    const len = i === n - 1 ? Math.min(1, Math.max(0, (t - 250) / 700)) : 1; cx.fillStyle = '#1F3F9C';
+    for (let x = 0; x < 62 * len; x += 2) { const a = Math.sin(x * (0.21 + i * 0.03) + i) * 5 + Math.sin(x * 0.53 + i * 2) * 3; cx.fillRect(230 + x, snap(y - 4 + a * (1 - x / 90)), 2, 4); }
+  });
+}
+function drawScene(now) {
+  const S = G.scene; if (!S) return;
+  const p = S.panels[S.n], words = wordsOf(p), shown = words.slice(0, Math.floor(S.t / TYPE));
+  if (p.form !== undefined) drawForm(p.form, S.t);
+  else {
+    stamp(setSprite(p.set, p.prop), 0, 0); SETS[p.set].signs.forEach(([s2, x, y, c]) => mono(s2, x, y, 8, c));
+    const stand = (R, x, mood, s) => { const beat = Math.floor(now / 420 + ROSTER.indexOf(R)) % 2; stamp(fighterSprite(R, { l: [-31, -78 + beat], r: [31, -78 - beat], lr: 11, rr: 11, rot: 0, duck: beat, s }, faceState(mood || 'idle', { blink: blinkAt(R, now), dmg: mood === 'stun' ? 1 : 0 }), ''), x - FW / 2, 236 - FY); };
+    if (p.all) ROSTER.forEach((R, i) => stamp(headSprite(R, 'idle', now, 0.36, 25, 37), 12 + i * 50, 132 + (Math.floor(now / 300 + i) & 1) * 2));
+    else { const id = p.who && p.who !== 'you' ? p.who : p.with; if (id) stand(ROSTER.find(R => R.id === id), 296, p.mood); }
+    if (!p.all) drawBoxer({ state: 'idle' }, now, { block: false, gassed: false, dx: -96, dy: -70 });
+  }
+  const R = p.who && p.who !== 'you' ? ROSTER.find(r => r.id === p.who) : null, col = R ? R.corner : p.who ? '#E8E337' : '#8BC542';
+  box(0, 214, W, 86, '#0B0910'); box(0, 214, W, 2, col);
+  if (p.who) { text(R ? R.name : 'YOU', 14, 229, 8, col, 'left'); wrap(shown, 14, 247, 396, 16, '#F4F1EA', 'left'); }
+  else wrap(shown, 14, 235, 396, 16, '#C3D2EA', 'left');
+  if (S.t > words.length * TYPE && Math.floor(now / 450) % 2) text('▶', W - 14, 229, 8, col, 'right');
+}
 
 /* ============================ drawing ==================================== */
 const FLOOR = 238;          // where the opponent's feet sit
@@ -2340,17 +2681,24 @@ function drawShield(o, t) {
 }
 
 /* --- you ----------------------------------------------------------------- */
-function youPal(gassed) {
-  const key = 'you' + gassed;
+function youPal(gassed, tint) {
+  const key = 'you' + gassed + (tint || '');
   if (PALS[key]) return PALS[key];
   const p = new Uint32Array(256), put = (m, h, s) => ramp(h, s).forEach((c, i) => { p[m * 8 + i] = c; });
   put(TP, '#2B303B'); put(HR, '#1C2029'); put(BT, '#8BC542'); put(GF, '#59616F'); put(WH, '#EFE9DE', true); put(GV, gassed ? '#E86FA8' : '#E8E337');
+  if (tint) { put(TP, shadeHex(tint, 0.62)); put(HR, shadeHex(tint, 0.4)); put(BT, tint); put(GV, tint); }
   for (let i = 0; i < 5; i++) p[INK * 8 + i] = pack(14, 11, 18);
   return (PALS[key] = p);
 }
 /** The back of a stagehand: black crew shirt, black cap, one ear in a headset. */
 function drawPlayer(f, t) {
-  const y = f.you, b = (Math.floor(t / 360) % 2) * 2;
+  const y = f.you;
+  drawBoxer(y, t, { block: held.block, gassed: y.gassedT > 0 || y.hearts <= 0 });
+  if (y.flash > 0.5) { cx.fillStyle = '#FF4D3D'; for (let q = 26; q < H - 20; q += 4) for (let x = (q & 4) ? 0 : 2; x < 64 - (q % 12) * 2; x += 4) { cx.fillRect(x, q, 2, 2); cx.fillRect(W - x - 2, q, 2, 2); } }
+}
+/** Anybody seen from behind: you, or in `tint` whoever is fighting beside you. */
+function drawBoxer(y, t, { block, gassed, tint, dx = 0, dy = 0 }) {
+  const b = (Math.floor(t / 360) % 2) * 2;
   let ox = 0, gy = b, l = [-58, 250 + b], r = [58, 250 + b], lr = 15, rr = 15;
   if (y.state === 'dodge') {
     const e = Math.sin(Math.min(1, y.t / y.dur) * Math.PI); ox = Math.round((y.punch === 'L' ? -1 : 1) * 46 * e); gy = Math.round(8 * e);
@@ -2361,9 +2709,9 @@ function drawPlayer(f, t) {
     hand[0] = Math.round(hand[0] + (to[0] - hand[0]) * e); hand[1] = Math.round(hand[1] + (to[1] - hand[1]) * e);
     const rad = Math.round(15 - 3 * Math.max(0, e) + (y.state === 'star' ? 5 : 0)); if (L) lr = rad; else rr = rad;
   } else if (y.state === 'down') return;
-  else if (held.block) { l = [-19, 226 + b]; r = [19, 230 + b]; lr = rr = 17; }
+  else if (block) { l = [-19, 226 + b]; r = [19, 230 + b]; lr = rr = 17; }
 
-  const gassed = y.gassedT > 0 || y.hearts <= 0, key = 'Y' + [gassed, l, r, lr, rr].join();
+  const key = 'Y' + [gassed, l, r, lr, rr, tint].join();
   stamp(sprite(key, 110, 118, (out) => {
     const Q = new Px(110, 118); Q.at(55, -32, 1 / PX);
     const body = Q.layer(), sh = body.sp([[-52, 306], [-46, 288], [-26, 279], [0, 277], [26, 279], [46, 288], [52, 306]]);
@@ -2377,10 +2725,10 @@ function drawPlayer(f, t) {
     hd.fill(hd.rc(-18, 265, 36, 4), BT, 1, [HR]); hd.line([[-15, 256], [-8, 249.5], [0, 247.6], [8, 249.5], [15, 256]], GF, 1, 2);
     const cup = hd.el(17, 263, 5, 7); hd.fill(cup, GF, 1); hd.dot(17, 261, BT, 0);
     Q.blit(hd.outline());
-    Q.rgba(youPal(gassed), out);
-  }), OX - 110 + ox, 64 + gy);
-
-  if (y.flash > 0.5) { cx.fillStyle = '#FF4D3D'; for (let q = 26; q < H - 20; q += 4) for (let x = (q & 4) ? 0 : 2; x < 64 - (q % 12) * 2; x += 4) { cx.fillRect(x, q, 2, 2); cx.fillRect(W - x - 2, q, 2, 2); } }
+    Q.rgba(youPal(gassed, tint), out);
+    // See-through the way the cabinet did it: every other pixel.
+    if (tint) for (let i = 0; i < out.length; i++) if ((i + Math.floor(i / 110)) & 1) out[i] = 0;
+  }), OX - 110 + ox + dx, 64 + gy + dy);
 }
 
 /* --- HUD ----------------------------------------------------------------- */
@@ -2456,7 +2804,7 @@ function drawTitle(t) {
   shout('HARVEST', W / 2, 74, 24, '#8BC542');
   shout('PUNCH OUT', W / 2 - 24, 106, 24, '#E8E337');
   shout('2', W / 2 + 116, 108, 48, '#FF4D3D');
-  mono('EIGHT FIGHTS. START AT THE BOTTOM.', W / 2, 130, 8, '#D5DAE3');
+  mono('ONE BROKEN COFFEE MACHINE. EIGHT SIGNATURES.', W / 2, 130, 8, '#D5DAE3');
   // the whole card, shoulder to shoulder
   ROSTER.forEach((R, i) => stamp(headSprite(R, 'idle', t, 0.36, 25, 37), 10 + i * 50, 144 + (Math.floor(t / 300 + i) & 1) * 2));
   box(0, 220, W, 80, '#0B0910'); box(0, 220, W, 2, '#8BC542');
@@ -2598,15 +2946,18 @@ function drawResult(f, t) {
   mono(R.name.toUpperCase(), W / 2, 198, 8, '#D5DAE3');
   text(fmt(f.clock / 1000), W / 2, 220, 16, '#E8E337');
   mono(R.fight.glass && win ? 'NOT EVEN WARM' : win ? 'TIME ON THE BOARD' : 'TIME SPENT', W / 2, 233, 8, '#9AA3B2');
+  const beside = besideLine(f);
+  if (beside) mono(beside.text, W / 2, 256, 8, beside.col);
+  else if (!win) mono('"' + FIGHTS[R.id].taunt.toUpperCase() + '"', W / 2, 256, 8, '#D5DAE3');
   if (f.best > 2) mono(`LONGEST COMBO ${f.best}   PERFECT DODGES ${f.perfects}`, W / 2, 246, 8, '#9AA3B2');
   if (G.pending) { if (Math.floor(t / 400) % 2 === 0) text('TOP TEN. SIGN IT BELOW', W / 2, 270, 8, '#E8E337'); }
-  else if (Math.floor(t / 500) % 2 === 0) text(win && f.i < ROSTER.length - 1 ? 'ENTER: NEXT FIGHT' : 'ENTER: CONTINUE', W / 2, 270, 8, '#E8E337');
+  else if (Math.floor(t / 500) % 2 === 0) text(win && f.i < ROSTER.length - 1 ? f.live ? 'ENTER: BACK TO THE ROOM' : 'ENTER: NEXT FIGHT' : f.live ? 'ENTER: BACK TO THE ROOM' : 'ENTER: CONTINUE', W / 2, 270, 8, '#E8E337');
 }
 
 function drawDone(t) {
   drawRing(t); veil('rgba(7,6,15,.60)'); confetti(t);
   shout('CHAMPION', W / 2, 74, 24, '#D4AF37');
-  wrap('ALL EIGHT. THE TECHNICIAN, THE PRODUCTION MANAGERS, THE WAREHOUSE AND THE WHOLE C-SUITE.', W / 2, 120, 340, 8, '#D5DAE3');
+  wrap('ALL EIGHT SIGNATURES. THE TECHNICIAN, THE PRODUCTION MANAGERS, THE WAREHOUSE AND THE WHOLE C-SUITE.', W / 2, 120, 340, 8, '#D5DAE3');
   ROSTER.forEach((R, i) => stamp(headSprite(R, 'stun', 0, 0.36, 25, 37), 10 + i * 50, 144 + (Math.floor(t / 300 + i) & 1) * 2));
   box(0, 220, W, 80, '#0B0910'); box(0, 220, W, 2, '#D4AF37');
   mono('THE BOARD IS BELOW. SOMEBODY WILL BEAT IT.', W / 2, 242, 8, '#9AA3B2');
@@ -2655,30 +3006,45 @@ const perkSprite = (n) => sprite('P' + n, 16, 16, (out) => PERK_ART[n].forEach((
 /* ============================ loop ======================================= */
 let last = performance.now();
 
+/** Move everything on by `dt` ms of real time. */
+function pump(dt) {
+  // Two bits of theatre with time: a big one lands and everything stops dead
+  // for a few frames, and a perfect dodge plays out in slow motion.
+  let ft = dt;
+  if (G.stop > 0) { G.stop -= dt; ft = 0; } else if (G.slow > 0) { G.slow -= dt; ft = dt * 0.35; }
+  if (G.screen === 'fight') {
+    const f = G.fight;
+    if (ft > 0) { updateFight(ft); if (f) beside(f, ft); }
+    if (f && f.phase === 'over' && f.pt > 900 && G.screen === 'fight') onFightOver();
+  } else if (G.screen === 'result' && G.fight) { G.fight.over += dt; if (G.fight.rival) beside(G.fight, dt); }
+  else if (G.screen === 'scene' && G.scene) G.scene.t += dt;
+  if (G.fight && G.fight.spark && (G.fight.spark.t += dt) > 130) G.fight.spark = null;
+  if (G.msgT > 0) G.msgT -= dt;
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt / 45);
+  if (G.flash > 0) G.flash = Math.max(0, G.flash - dt / 260);
+}
+/* ⚠️ A live match follows the clock on the wall. It cannot pause, and somebody
+   who switched away comes back to whatever happened to them while they were
+   gone, or leaving the tab would be a way to stop and think. */
+function pass(now) {
+  if (G.live && G.live.at != null && G.screen === 'wait' && now >= G.live.at) { last = G.live.at; liveStart(); }
+  let dt = Math.max(0, now - last); last = now;
+  if (!G.live) { pump(Math.min(60, dt)); return; }   // a backgrounded tab must not resolve a round
+  dt = Math.min(dt, 240000);
+  Snd.hush(dt > 400);
+  while (dt > 0) { pump(Math.min(16, dt)); dt -= 16; }
+  Snd.hush(false);
+}
 function frame(now) {
-  let dt = now - last; last = now;
-  if (dt > 60) dt = 60;            // a backgrounded tab must not resolve a round
-
-  if (!G.paused) {
-    // Two bits of theatre with time: a big one lands and everything stops dead
-    // for a few frames, and a perfect dodge plays out in slow motion.
-    let ft = dt;
-    if (G.stop > 0) { G.stop -= dt; ft = 0; } else if (G.slow > 0) { G.slow -= dt; ft = dt * 0.35; }
-    if (G.screen === 'fight') {
-      if (ft > 0) updateFight(ft);
-      const f = G.fight;
-      if (f && f.phase === 'over' && f.pt > 900 && G.screen === 'fight') onFightOver();
-    } else if (G.screen === 'result' && G.fight) G.fight.over += dt;
-    if (G.fight && G.fight.spark && (G.fight.spark.t += dt) > 130) G.fight.spark = null;
-    if (G.msgT > 0) G.msgT -= dt;
-    if (G.shake > 0) G.shake = Math.max(0, G.shake - dt / 45);
-    if (G.flash > 0) G.flash = Math.max(0, G.flash - dt / 260);
-  }
+  if (G.paused) last = now; else pass(now);
+  syncModes();
 
   cx.save();
   if (G.shake > 0) cx.translate(snap((Math.random() - .5) * G.shake), snap((Math.random() - .5) * G.shake));
 
   if (G.screen === 'title') drawTitle(now);
+  else if (G.screen === 'scene') drawScene(now);
+  else if (G.screen === 'wait') drawWait(now);
   else if (G.screen === 'select') drawSelect(now);
   else if (G.screen === 'done') drawDone(now);
   else if (G.screen === 'fight' || G.screen === 'result') {
@@ -2689,6 +3055,7 @@ function frame(now) {
       drawRing(now, f.dark);
       drawOpponent(f, now);
       if (f.spark) burst(f.spark.x, f.spark.y, f.spark.r * (f.spark.t < 50 ? 1 : 0.7), f.spark.hot);
+      if (f.rival) drawRival(f, now);
       drawPlayer(f, now); drawHUD(f, now);
       if (f.phase === 'ready') {
         shout(`ROUND ${f.round}`, W / 2, 132, 24, '#E8E337');
@@ -2719,7 +3086,7 @@ function frame(now) {
    whole audio context, not just stop the music. */
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (G.screen === 'fight') G.paused = true;
+    if (G.screen === 'fight' && !G.live) G.paused = true;
     Snd.suspend();          // unconditional: every screen, paused or not
   } else if (!G.paused) {
     Snd.wake();
@@ -2735,8 +3102,11 @@ addEventListener('pagehide', () => Snd.suspend());
    any of those states carried on playing to nobody, and hiding the tab was the
    only thing that ever stopped it. If this window does not have focus, nobody
    is playing it. */
-addEventListener('blur', () => Snd.suspend());
+addEventListener('blur', () => { Snd.suspend(); held.block = held.dodgeL = held.dodgeR = false; });   // the keyup goes to whoever has the focus now
 addEventListener('focus', () => { if (!document.hidden && !G.paused) Snd.wake(); });
+
+// A hidden page draws nothing, but a live match still has somebody at the other end.
+setInterval(() => { if (document.hidden && G.live) pass(performance.now()); }, 500);
 
 /* The music control, remembered. Somebody hunting for which tab is making a
    noise should not have to know that M is the shortcut. */
@@ -2781,6 +3151,10 @@ if (new URLSearchParams(location.search).has('faces')) {
   setProgress(progress());
   loadBoard();
   requestAnimationFrame(frame);
+  // A link to a match: /?match=CODE
+  const code = (new URLSearchParams(location.search).get('match') || '').toUpperCase();
+  if (/^[A-Z]{4}$/.test(code)) openLive(code);
+  if (new URLSearchParams(location.search).has('debug')) window.punch = { G, P, held, ROSTER, q, advance, startFight, goldWindow, leftOf, setProgress, tell };
 }
 })();
 </script>

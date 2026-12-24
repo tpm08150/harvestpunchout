@@ -11,12 +11,18 @@ import crashes and the board silently falls back to browser-only. That has
 already happened to Soundcheck once.
 
 ```
-index.html          <- the whole game, one file, nothing to fetch
+index.html          <- the fights, the drawing, the sound, the page
+js/
+  story.js          <- the story's words and rooms
+  replay.js         <- recordings of a fight, and the dice (page and function)
+  live.js           <- live matches: how two browsers find each other and talk
 netlify.toml        <- publish dir, functions dir, API cache header
 package.json        <- declares @netlify/blobs for the build
 netlify/
   functions/
-    scores.mjs      <- the board, routed to /api/scores
+    scores.mjs      <- the board and its ghosts, routed to /api/scores
+    match.mjs       <- where live matches meet, routed to /api/match
+test/               <- npm test, and npm start for a local copy with a pretend store
 ```
 
 The `netlify/functions/` nesting is the one thing that must not be flattened;
@@ -218,6 +224,52 @@ update loop that pausing had gated off. It reads as a dead page rather than a
 paused one, and it only bites on desktop because that is where the Hub embeds
 the game in an iframe rather than opening a tab.
 
+A live match never pauses; see below.
+
+## The story
+
+The shop coffee machine is dead and a new one takes eight signatures. The words
+and the rooms are in `js/story.js`; each scene plays once per browser
+(`harvest-punchout-2-story`), Skip or Escape gets past one, and **Replay the
+story** starts it over. The page is public and the lines are in real people's
+mouths, so keep them something they'd laugh at.
+
+## Fighting beside somebody
+
+Every win on the board carries a recording of the fight: ten samples a second of
+fight clock, saying what the player was doing and how much of him was left. Pick
+one on the card and they are there next to you, see-through, with a small panel
+of how far they had got by now. It never touches your fight. Your own best is
+kept in the browser too.
+
+- A ghost only shows how that person did. The opponent's moves are fresh every
+  time, or the top of the board could be learned by heart.
+- One person holds one place per board, their best. "One person" is a random id
+  their browser made up; times from before that all stand.
+- A recording has to be as long as the time it claims, or the time is kept
+  without it.
+
+## Live matches
+
+Two people, a four letter code, the same opponent throwing the same punches in
+the same order, and one bell. Each browser runs its own fight, so a bad
+connection can't cost anybody a dodge, and the result goes by each player's own
+fight clock. A knockout beats none; two knockouts, the faster; none, whoever had
+less of him left. Adam isn't on offer, for the reason he has no board.
+
+- The two browsers talk to each other directly. `/api/match` only introduces
+  them, unless a network won't allow it, when it passes the notes itself.
+  `?relay` forces that, to test it.
+- It never pauses, even in a hidden tab, or leaving the tab would be a way to
+  stop and think.
+- ⚠️ Change `VERSION` in `js/live.js` whenever the messages, or anything that
+  decides what an opponent does, changes. Two versions would be fighting
+  different people.
+- ⚠️ `fightDice` keeps separate dice for the pause, the punch, the follow-up and
+  the signature. Merge them and the two fights drift apart at the first punch.
+
+`?debug` puts the insides on `window.punch`, for the tests that drive it.
+
 ## The boards
 
 Ten per opponent (except Adam), plus a **circuit** board for the total time to put
@@ -285,7 +337,7 @@ start eating characters out of names. Both other games shipped with that bug.
 The time is a number in a POST body, so anyone with devtools can send whatever
 they like. The function clamps times (6–600s a fight, 60–7200s a circuit) and
 strips HTML from names, so a bad request cannot corrupt the board or inject
-anything — but it cannot tell a real 41 seconds from an invented one. For
+anything, but it cannot tell a real 41 seconds from an invented one. For
 coworkers that is fine. To wipe the board, change `KEY` in `scores.mjs`. It is
 `p2-scores-v1`. ⚠️ The first game's times are still in the same store under
 `scores-v3`; nothing reads or writes them now.
